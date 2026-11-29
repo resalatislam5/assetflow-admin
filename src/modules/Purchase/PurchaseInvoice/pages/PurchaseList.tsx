@@ -1,35 +1,40 @@
-import { Popconfirm, Select, Space, Tag } from 'antd';
-import { useAppDispatch } from '../../../../app/hooks/hooks';
+import { Button, Select, Space, Tag, Tooltip } from 'antd';
+import { DollarCircleOutlined } from '@ant-design/icons';
 import { openModal } from '../../../../app/features/modalSlice';
+import { useAppDispatch } from '../../../../app/hooks/hooks';
+import DeleteButton from '../../../../common/Button/DeleteButton';
+import EditButton from '../../../../common/Button/EditButton';
+import ViewButton from '../../../../common/Button/ViewButton';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
 import { useQueryParams } from '../../../../common/hooks/useQueryParams';
-import ContainerLayout from '../../../../layout/components/ContainerLayout';
-import AntTable from '../../../../common/Table/AntTable';
-import ViewButton from '../../../../common/Button/ViewButton';
-import EditButton from '../../../../common/Button/EditButton';
-import DeleteButton from '../../../../common/Button/DeleteButton';
-import { dateAndTimeFormat } from '../../../../common/utils/helper.function';
 import {
   SelectBranch,
   SelectSupplier,
   SelectWarehouse,
 } from '../../../../common/SelectWithApi';
+import AntTable from '../../../../common/Table/AntTable';
+import { dateAndTimeFormat } from '../../../../common/utils/helper.function';
+import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import {
   useDeletePurchaseMutation,
   useGetPurchaseListQuery,
+  useUpdatePurchaseStatusMutation,
 } from '../api/purchaseEndpoints';
-import type { IPurchaseList } from '../types/purchaseTypes';
 import CreatePurchase from '../components/CreatePurchase';
 import UpdatePurchase from '../components/UpdatePurchase';
 import ViewPurchase from '../components/ViewPurchase';
+import CreateSupplierPayment from '../../SupplierPayment/components/CreateSupplierPayment';
+import type { IPurchaseList } from '../types/purchaseTypes';
 
 const PurchaseList = () => {
   const { can_create, can_delete, can_update } = useCheckPermission('PURCHASE');
+  const { can_create: can_pay } = useCheckPermission('SUPPLIER_PAYMENT');
   const dispatch = useAppDispatch();
   const { query, setQuery } = useQueryParams();
   const { data, isLoading, isFetching } = useGetPurchaseListQuery(query);
   const [deletePurchase, { isLoading: isDeleting }] =
     useDeletePurchaseMutation();
+  const [updatePurchaseStatus] = useUpdatePurchaseStatusMutation();
 
   const getPaymentStatusTag = (status: string) => {
     switch (status) {
@@ -189,7 +194,8 @@ const PurchaseList = () => {
             align: 'right',
             width: 120,
             render: (val, record) => {
-              const amount = val !== undefined ? val : record.grand_total_amount;
+              const amount =
+                val !== undefined ? val : record.grand_total_amount;
               return Number(amount || 0).toLocaleString('en-US', {
                 minimumFractionDigits: 2,
               });
@@ -229,8 +235,32 @@ const PurchaseList = () => {
             dataIndex: 'status',
             key: 'status',
             title: 'Order Status',
-            width: 110,
-            render: (status) => getOrderStatusTag(status),
+            width: 140,
+            render: (status: string, record: IPurchaseList) => {
+              if (!can_update || status === 'RETURNED') {
+                return getOrderStatusTag(status);
+              }
+              return (
+                <Select
+                  size='small'
+                  value={status}
+                  style={{ width: '100%', minWidth: 120 }}
+                  onChange={async (newStatus) => {
+                    await updatePurchaseStatus({
+                      id: record.id,
+                      status: newStatus,
+                    });
+                  }}
+                  options={[
+                    { label: 'RECEIVED', value: 'RECEIVED' },
+                    { label: 'PENDING', value: 'PENDING' },
+                    { label: 'ORDERED', value: 'ORDERED' },
+                    { label: 'PARTIAL', value: 'PARTIALLY_RECEIVED' },
+                    { label: 'CANCELLED', value: 'CANCELLED' },
+                  ]}
+                />
+              );
+            },
           },
           {
             dataIndex: 'payment_status',
@@ -242,7 +272,7 @@ const PurchaseList = () => {
           {
             title: 'Action',
             key: 'action',
-            width: 140,
+            width: 190,
             align: 'center',
             render: (_text, record) => (
               <Space size='small'>
@@ -258,8 +288,39 @@ const PurchaseList = () => {
                     )
                   }
                 />
-                {can_update && (
+                {can_pay &&
+                  Number(record.due_amount || 0) > 0 &&
+                  record.status !== 'CANCELLED' &&
+                  record.status !== 'RETURNED' && (
+                    <Tooltip title='Pay Due Amount'>
+                      <Button
+                        size='small'
+                        type='primary'
+                        ghost
+                        icon={<DollarCircleOutlined />}
+                        style={{ color: '#52c41a', borderColor: '#52c41a' }}
+                        onClick={() =>
+                          dispatch(
+                            openModal({
+                              title: `Pay Due for ${record.purchase_number}`,
+                              content: (
+                                <CreateSupplierPayment
+                                  supplierId={record.supplier_id}
+                                  purchaseId={record.id}
+                                  amount={Number(record.due_amount)}
+                                />
+                              ),
+                              open: true,
+                              width: 700,
+                            }),
+                          )
+                        }
+                      />
+                    </Tooltip>
+                  )}
+                {record.status !== 'RETURNED' && (
                   <EditButton
+                    can_update={can_update}
                     onClick={() =>
                       dispatch(
                         openModal({
@@ -272,17 +333,13 @@ const PurchaseList = () => {
                     }
                   />
                 )}
-                {can_delete && (
-                  <Popconfirm
-                    title='Delete Purchase'
-                    description='Are you sure you want to delete this purchase invoice?'
-                    onConfirm={() => deletePurchase(record.id)}
-                    okText='Yes'
-                    cancelText='No'
-                  >
-                    <DeleteButton loading={isDeleting} />
-                  </Popconfirm>
-                )}
+                <DeleteButton
+                  can_delete={can_delete}
+                  loading={isDeleting}
+                  popconfirmTitle='Delete Purchase'
+                  popconfirmDescription='Are you sure you want to delete this purchase invoice?'
+                  onClick={() => deletePurchase(record.id)}
+                />
               </Space>
             ),
           },

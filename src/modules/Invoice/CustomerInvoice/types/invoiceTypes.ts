@@ -41,12 +41,15 @@ export interface IOrderItem {
   warehouse_name?: string;
   product_id: number | string;
   variant_id?: number | string;
+  unit_id?: number | string;
+  unit_name?: string;
+  conversion_factor?: number;
   product_title: string;
   variant_name?: string;
   sku: string;
-  attributes_snapshot?: Record<string, unknown>;
   unit_price: number;
   quantity: number;
+  base_quantity?: number;
   subtotal_amount: number;
   discount_amount?: number;
   tax_amount?: number;
@@ -199,11 +202,15 @@ export interface ICreateOrderItem {
   warehouse_id?: number | string;
   product_id: number | string;
   variant_id?: number | string;
+  unit_id?: number | string;
+  unit_name?: string;
+  conversion_factor?: number;
   product_title: string;
   variant_name?: string;
   sku: string;
   unit_price: number;
   quantity: number;
+  base_quantity?: number;
 }
 
 export interface ICreateOrder {

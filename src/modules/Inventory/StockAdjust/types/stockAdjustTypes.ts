@@ -44,6 +44,7 @@ export interface ICreateStockAdjustmentPayload {
   warehouse_id?: number;
   product_id: number;
   variant_id?: number;
+  unit_id?: number;
   batch_id?: number;
   transaction_type: 'MANUAL_ADJUSTMENT' | 'DAMAGED';
   quantity_change: number;

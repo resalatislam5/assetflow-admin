@@ -6,10 +6,13 @@ import {
   useGetSingleProductQuery,
   useUpdateProductMutation,
 } from '../api/productEndpoints';
-import { sanitizeFormData } from '../../../../common/utils/sanitizeFormData';
-import { toUploadFileList, cleanImageKey } from '../../../../common/utils/toUploadFileList ';
+import {
+  toUploadFileList,
+  cleanImageKey,
+} from '../../../../common/utils/toUploadFileList ';
 import SingleContainer from '../../../../layout/components/SingleContainer';
 import ProductInputs from '../components/ProductInputs';
+import { buildProductFormData } from '../utils/productPayload';
 import type { ICreateProduct, IProductImage } from '../types/productTypes';
 
 const UpdateProductPage = () => {
@@ -35,19 +38,21 @@ const UpdateProductPage = () => {
 
       form.setFieldsValue({
         title: p.title,
-        slug: p.slug,
         short_code: p.short_code,
         product_type: p.product_type || 'STANDARD',
         tracking_type: p.tracking_type || 'NONE',
         category_id:
           p.category_id !== undefined && p.category_id !== null
-            ? String(p.category_id)
+            ? Number(p.category_id)
             : undefined,
         brand_id:
           p.brand_id !== undefined && p.brand_id !== null
-            ? String(p.brand_id)
+            ? Number(p.brand_id)
             : undefined,
-        unit: p.unit || 'PCS',
+        unit_id:
+          p.unit_id !== undefined && p.unit_id !== null
+            ? Number(p.unit_id)
+            : undefined,
         allow_fractional_qty: Boolean(p.allow_fractional_qty),
         sku: p.sku,
         barcode: p.barcode,
@@ -75,7 +80,10 @@ const UpdateProductPage = () => {
         special_price_end: p.special_price_end
           ? (dayjs(p.special_price_end) as unknown as string)
           : undefined,
-        vat_rate: p.vat_rate !== undefined && p.vat_rate !== null ? Number(p.vat_rate) : 0,
+        vat_rate:
+          p.vat_rate !== undefined && p.vat_rate !== null
+            ? Number(p.vat_rate)
+            : 0,
         tax_type: p.tax_type || 'INCLUSIVE',
         alert_quantity:
           p.alert_quantity !== undefined && p.alert_quantity !== null
@@ -120,8 +128,55 @@ const UpdateProductPage = () => {
               v.special_price !== undefined && v.special_price !== null
                 ? Number(v.special_price)
                 : undefined,
+            image_url: v.image_url,
             is_active: v.is_active !== undefined ? Boolean(v.is_active) : true,
             attributes_json: v.attributes_json || {},
+          })) || [],
+        barcodes:
+          p.barcodes?.map((b) => ({
+            id: b.id,
+            variant_id: b.variant_id ? Number(b.variant_id) : undefined,
+            unit_id: b.unit_id ? Number(b.unit_id) : undefined,
+            barcode: b.barcode,
+            barcode_type: b.barcode_type || 'PIECE',
+            conversion_qty: Number(b.conversion_qty || 1),
+          })) || [],
+        product_units:
+          p.product_units?.map((u) => ({
+            id: u.id,
+            variant_id: u.variant_id ? Number(u.variant_id) : undefined,
+            unit_id: Number(u.unit_id),
+            parent_unit_id: u.parent_unit_id ? Number(u.parent_unit_id) : undefined,
+            parent_conversion_qty: u.parent_conversion_qty
+              ? Number(u.parent_conversion_qty)
+              : undefined,
+            conversion_factor: Number(u.conversion_factor || 1),
+            purchase_price: Number(u.purchase_price || 0),
+            selling_price: Number(u.selling_price || 0),
+            wholesale_price: Number(u.wholesale_price || 0),
+            min_selling_price: Number(u.min_selling_price || 0),
+            barcode: u.barcode || undefined,
+            is_default_purchase: Boolean(u.is_default_purchase),
+            is_default_sale: Boolean(u.is_default_sale),
+            is_active: u.is_active !== undefined ? Boolean(u.is_active) : true,
+          })) || [],
+        price_tiers:
+          p.price_tiers?.map((t) => ({
+            id: t.id,
+            variant_id: t.variant_id ? Number(t.variant_id) : undefined,
+            unit_id: Number(t.unit_id),
+            min_qty: Number(t.min_qty),
+            unit_price: Number(t.unit_price),
+            is_active: t.is_active !== undefined ? Boolean(t.is_active) : true,
+          })) || [],
+        combo_items:
+          p.combo_items?.map((c) => ({
+            id: c.id,
+            component_product_id: Number(c.component_product_id),
+            component_variant_id: c.component_variant_id
+              ? Number(c.component_variant_id)
+              : undefined,
+            quantity: Number(c.quantity || 1),
           })) || [],
         upload_thumbnail: primaryImageKey
           ? toUploadFileList([primaryImageKey])
@@ -142,7 +197,9 @@ const UpdateProductPage = () => {
           file.url.length > 0,
       )
       .map((file) => ({
-        image_url: cleanImageKey(file.response ? String(file.response) : file.url),
+        image_url: cleanImageKey(
+          file.response ? String(file.response) : file.url,
+        ),
         is_primary: true,
         display_order: 0,
       }));
@@ -155,7 +212,9 @@ const UpdateProductPage = () => {
           file.url.length > 0,
       )
       .map((file, idx) => ({
-        image_url: cleanImageKey(file.response ? String(file.response) : file.url),
+        image_url: cleanImageKey(
+          file.response ? String(file.response) : file.url,
+        ),
         is_primary: false,
         display_order: idx + 1,
       }));
@@ -165,118 +224,7 @@ const UpdateProductPage = () => {
       ...existingGallery,
     ];
 
-    const payload: ICreateProduct = {
-      ...values,
-      purchase_price:
-        values.purchase_price !== undefined &&
-        values.purchase_price !== null &&
-        (values.purchase_price as unknown as string) !== ''
-          ? Number(values.purchase_price)
-          : undefined,
-      base_price: Number(values.base_price),
-      mrp:
-        values.mrp !== undefined &&
-        values.mrp !== null &&
-        (values.mrp as unknown as string) !== ''
-          ? Number(values.mrp)
-          : 0,
-      wholesale_price:
-        values.wholesale_price !== undefined &&
-        values.wholesale_price !== null &&
-        (values.wholesale_price as unknown as string) !== ''
-          ? Number(values.wholesale_price)
-          : 0,
-      min_selling_price:
-        values.min_selling_price !== undefined &&
-        values.min_selling_price !== null &&
-        (values.min_selling_price as unknown as string) !== ''
-          ? Number(values.min_selling_price)
-          : 0,
-      special_price:
-        values.special_price !== undefined &&
-        values.special_price !== null &&
-        (values.special_price as unknown as string) !== ''
-          ? Number(values.special_price)
-          : undefined,
-      special_price_start: values.special_price_start
-        ? dayjs(values.special_price_start).toISOString()
-        : undefined,
-      special_price_end: values.special_price_end
-        ? dayjs(values.special_price_end).toISOString()
-        : undefined,
-      vat_rate:
-        values.vat_rate !== undefined &&
-        values.vat_rate !== null &&
-        (values.vat_rate as unknown as string) !== ''
-          ? Number(values.vat_rate)
-          : 0,
-      alert_quantity:
-        values.alert_quantity !== undefined &&
-        values.alert_quantity !== null &&
-        (values.alert_quantity as unknown as string) !== ''
-          ? Number(values.alert_quantity)
-          : 5,
-      has_warranty: Boolean(values.has_warranty),
-      warranty_days:
-        values.warranty_days !== undefined &&
-        values.warranty_days !== null &&
-        (values.warranty_days as unknown as string) !== ''
-          ? Number(values.warranty_days)
-          : 0,
-      allow_fractional_qty: Boolean(values.allow_fractional_qty),
-      is_pos_favorite: Boolean(values.is_pos_favorite),
-      pos_display_order:
-        values.pos_display_order !== undefined &&
-        values.pos_display_order !== null &&
-        (values.pos_display_order as unknown as string) !== ''
-          ? Number(values.pos_display_order)
-          : 0,
-      has_variants: Boolean(values.has_variants),
-      variants:
-        values.has_variants && values.variants?.length
-          ? values.variants.map((v) => ({
-              ...v,
-              purchase_price:
-                v.purchase_price !== undefined &&
-                v.purchase_price !== null &&
-                (v.purchase_price as unknown as string) !== ''
-                  ? Number(v.purchase_price)
-                  : undefined,
-              price: Number(v.price),
-              mrp:
-                v.mrp !== undefined &&
-                v.mrp !== null &&
-                (v.mrp as unknown as string) !== ''
-                  ? Number(v.mrp)
-                  : 0,
-              wholesale_price:
-                v.wholesale_price !== undefined &&
-                v.wholesale_price !== null &&
-                (v.wholesale_price as unknown as string) !== ''
-                  ? Number(v.wholesale_price)
-                  : 0,
-              min_selling_price:
-                v.min_selling_price !== undefined &&
-                v.min_selling_price !== null &&
-                (v.min_selling_price as unknown as string) !== ''
-                  ? Number(v.min_selling_price)
-                  : 0,
-              special_price:
-                v.special_price !== undefined &&
-                v.special_price !== null &&
-                (v.special_price as unknown as string) !== ''
-                  ? Number(v.special_price)
-                  : undefined,
-              image_url: v.image_url ? cleanImageKey(v.image_url) : undefined,
-              is_active: v.is_active !== undefined ? Boolean(v.is_active) : true,
-            }))
-          : [],
-      images: existingImages,
-    };
-
-    const formData = sanitizeFormData(payload, {
-      fileKeys: ['upload_thumbnail', 'upload_images'],
-    });
+    const formData = buildProductFormData(values, existingImages);
 
     updateProduct({ body: formData, id })
       .unwrap()

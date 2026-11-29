@@ -29,12 +29,14 @@ const SupplierInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='Supplier Name'
           placeholder='Enter supplier contact name'
           required
+          rules={[{ max: 150, message: 'Supplier name cannot exceed 150 characters' }]}
           md={12}
         />
         <FormInputText
           name='company_name'
           label='Company Name'
           placeholder='Enter company / trade name'
+          rules={[{ max: 150, message: 'Company name cannot exceed 150 characters' }]}
           md={12}
         />
         <FormInputText
@@ -42,12 +44,14 @@ const SupplierInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='Phone Number'
           placeholder='e.g. 01700000000'
           required
+          rules={[{ max: 30, message: 'Phone number cannot exceed 30 characters' }]}
           md={12}
         />
         <FormInputText
           name='email'
           label='Email Address'
           placeholder='e.g. supplier@example.com'
+          rules={[{ type: 'email', message: 'Please enter a valid email address' }]}
           md={12}
         />
         {!editMode && (

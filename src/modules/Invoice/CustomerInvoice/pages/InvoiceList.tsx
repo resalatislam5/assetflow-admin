@@ -36,7 +36,10 @@ import {
   useGetSingleOrderQuery,
   useDeleteOrderMutation,
 } from '../api/invoiceEndpoints';
-import { SelectBranch, SelectWarehouse } from '../../../../common/SelectWithApi';
+import {
+  SelectBranch,
+  SelectWarehouse,
+} from '../../../../common/SelectWithApi';
 import EditButton from '../../../../common/Button/EditButton';
 import DeleteButton from '../../../../common/Button/DeleteButton';
 import UpdateInvoiceStatusModal from '../components/UpdateInvoiceStatusModal';
@@ -55,7 +58,9 @@ const InvoiceList = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { query, setQuery } = useQueryParams<IOrderQuery>();
-  const [printOrderId, setPrintOrderId] = useState<number | string | null>(null);
+  const [printOrderId, setPrintOrderId] = useState<number | string | null>(
+    null,
+  );
 
   const { data, isLoading, isFetching } = useGetOrderListQuery(query);
   const { data: summaryData, isLoading: isSummaryLoading } =
@@ -313,7 +318,9 @@ const InvoiceList = () => {
                   Completed
                 </span>
               }
-              value={summary?.completedInvoices ?? summary?.deliveredOrders ?? 0}
+              value={
+                summary?.completedInvoices ?? summary?.deliveredOrders ?? 0
+              }
               prefix={
                 <CheckCircleOutlined
                   style={{ color: '#52c41a', marginRight: 4 }}
@@ -373,7 +380,9 @@ const InvoiceList = () => {
                   Cancelled
                 </span>
               }
-              value={summary?.cancelledInvoices ?? summary?.cancelledOrders ?? 0}
+              value={
+                summary?.cancelledInvoices ?? summary?.cancelledOrders ?? 0
+              }
               prefix={
                 <CloseCircleOutlined
                   style={{ color: '#f5222d', marginRight: 4 }}
@@ -470,7 +479,9 @@ const InvoiceList = () => {
                     {displayNum}
                   </Button>
                   <div style={{ fontSize: '11px', color: '#8c8c8c' }}>
-                    {dateAndTimeFormat(record.created_at || record.invoice_date)}
+                    {dateAndTimeFormat(
+                      record.created_at || record.invoice_date,
+                    )}
                   </div>
                 </div>
               );
@@ -554,7 +565,11 @@ const InvoiceList = () => {
             key: 'branch_name',
             width: 140,
             render: (branch: string) =>
-              branch ? <Tag color='geekblue'>{branch}</Tag> : <Tag>Central</Tag>,
+              branch ? (
+                <Tag color='geekblue'>{branch}</Tag>
+              ) : (
+                <Tag>Central</Tag>
+              ),
           },
           {
             title: 'Warehouse',
@@ -656,7 +671,9 @@ const InvoiceList = () => {
             align: 'center',
             render: (_, record: IOrder) => {
               const displayNum =
-                record.invoice_number || record.order_number || String(record.id);
+                record.invoice_number ||
+                record.order_number ||
+                String(record.id);
               const due = Number(
                 record.due_amount ??
                   Math.max(
@@ -684,10 +701,13 @@ const InvoiceList = () => {
                     />
                   </Tooltip>
 
-                  <EditButton
-                    can_update={can_update}
-                    onClick={() => navigate(`/invoices/edit/${record.id}`)}
-                  />
+                  {record.status !== 'RETURNED' &&
+                    record.status !== 'CANCELLED' && (
+                      <EditButton
+                        can_update={can_update}
+                        onClick={() => navigate(`/invoices/edit/${record.id}`)}
+                      />
+                    )}
 
                   <Tooltip title='Change Invoice Status'>
                     <Button
@@ -700,7 +720,9 @@ const InvoiceList = () => {
                         dispatch(
                           openModal({
                             title: `Update Status: ${displayNum}`,
-                            content: <UpdateInvoiceStatusModal record={record} />,
+                            content: (
+                              <UpdateInvoiceStatusModal record={record} />
+                            ),
                             open: true,
                             width: 600,
                           }),
@@ -713,12 +735,16 @@ const InvoiceList = () => {
                     <Button
                       size='small'
                       icon={<DollarOutlined />}
-                      disabled={!can_update || due <= 0 || record.status === 'CANCELLED'}
+                      disabled={
+                        !can_update || due <= 0 || record.status === 'CANCELLED'
+                      }
                       onClick={() =>
                         dispatch(
                           openModal({
                             title: `Record Payment — ${displayNum}`,
-                            content: <UpdatePaymentStatusModal record={record} />,
+                            content: (
+                              <UpdatePaymentStatusModal record={record} />
+                            ),
                             open: true,
                             width: 800,
                           }),

@@ -1,6 +1,7 @@
 export interface IPurchaseItemInput {
   product_id: number | string;
   variant_id?: number | string;
+  unit_id?: number | string;
   quantity: number;
   unit_cost: number;
   purchase_price?: number;
@@ -22,8 +23,31 @@ export interface ICreatePurchase {
   status?: 'PENDING' | 'ORDERED' | 'RECEIVED' | 'PARTIALLY_RECEIVED' | 'CANCELLED' | 'RETURNED';
   payment_status?: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID';
   payment_account_id?: number | string;
+  payment_method?: 'CASH' | 'BANK' | 'MOBILE_BANKING' | 'CHEQUE' | 'OTHER';
   notes?: string;
   items: IPurchaseItemInput[];
+}
+
+export interface IUpdatePurchase {
+  branch_id?: number | string;
+  supplier_id: number | string;
+  warehouse_id?: number | string;
+  purchase_date?: string;
+  discount_amount?: number;
+  shipping_cost?: number;
+  status?: 'PENDING' | 'ORDERED' | 'RECEIVED' | 'PARTIALLY_RECEIVED' | 'CANCELLED' | 'RETURNED';
+  notes?: string;
+  items: IPurchaseItemInput[];
+}
+
+export interface IPurchaseLinkedPayment {
+  id: number;
+  payment_number: string;
+  amount: number;
+  payment_method: string;
+  payment_date: string;
+  account_name: string;
+  account_type: string;
 }
 
 export interface IPurchaseItem {
@@ -35,8 +59,14 @@ export interface IPurchaseItem {
   variant_id?: number;
   variant_name?: string;
   variant_sku?: string;
+  unit_id?: number;
+  unit_name?: string;
+  conversion_factor?: number;
   quantity: number;
+  base_quantity?: number;
+  returned_quantity?: number;
   unit_cost: number;
+  base_unit_cost?: number;
   purchase_price: number;
   total_cost?: number;
   subtotal: number;
@@ -75,6 +105,7 @@ export interface IPurchaseList {
 
 export interface IViewPurchase extends IPurchaseList {
   items: IPurchaseItem[];
+  payments?: IPurchaseLinkedPayment[];
 }
 
 export type IPurchaseQuery = Partial<{

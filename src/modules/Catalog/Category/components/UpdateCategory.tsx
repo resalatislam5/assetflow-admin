@@ -23,18 +23,26 @@ const UpdateCategory = ({ id }: Props) => {
       form.setFieldsValue({
         name: data.data.name,
         parent_id: data.data.parent_id
-          ? String(data.data.parent_id)
+          ? Number(data.data.parent_id)
           : undefined,
         display_order: data.data.display_order,
         status: data.data.status,
         image: toUploadFileList(data.data.image),
         description: data.data.description,
+        attribute_ids: (data.data.attribute_ids || []).map(Number),
       });
     }
   }, [data, form]);
 
   const onFinish = (values: ICreateCategory) => {
-    const formData = sanitizeFormData(values, { fileKeys: ['image'] });
+    const hadInitialImage = Boolean(data?.data?.image);
+    const hasCurrentImage =
+      Array.isArray(values.image) && values.image.length > 0;
+    const payload: ICreateCategory = {
+      ...values,
+      ...(hadInitialImage && !hasCurrentImage ? { remove_image: true } : {}),
+    };
+    const formData = sanitizeFormData(payload, { fileKeys: ['image'] });
 
     updateCategory({ body: formData, id });
   };
@@ -54,6 +62,7 @@ const UpdateCategory = ({ id }: Props) => {
         onFinish={onFinish}
         loading={isLoading}
         editMode
+        excludeId={id}
       />
     </Card>
   );

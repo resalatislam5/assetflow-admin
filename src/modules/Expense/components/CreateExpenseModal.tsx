@@ -10,7 +10,8 @@ import {
   FormInputText,
   FormInputTextArea,
 } from '../../../common/Form/FormIInput';
-import { SelectAccount, SelectHead } from '../../../common/SelectWithApi/Select';
+import { SelectHead } from '../../../common/SelectWithApi/Select';
+import { PaymentMethodWithAccount } from '../../../common/SelectWithApi/PaymentMethodWithAccount';
 import { useCreateExpenseMutation } from '../api/expenseEndpoints';
 import { numberWithComma } from '../../../common/utils/numberFormate';
 
@@ -86,14 +87,18 @@ const CreateExpenseModal = () => {
               required
             />
           </Col>
-          <Col xs={24}>
-            <SelectAccount
-              label='Payment Account'
-              name='account_id'
-              required
-              placeholder='Select debit account'
-            />
-          </Col>
+          <PaymentMethodWithAccount
+            form={form}
+            methodName='payment_method'
+            methodLabel='Payment Method'
+            accountName='account_id'
+            accountLabel='Payment Account'
+            required
+            methodMd={12}
+            methodLg={12}
+            accountMd={12}
+            accountLg={12}
+          />
         </Row>
 
         <Divider style={{ margin: '12px 0' }}>Expense Items</Divider>

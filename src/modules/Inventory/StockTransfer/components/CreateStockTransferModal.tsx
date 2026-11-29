@@ -13,6 +13,7 @@ import {
 } from '../../../../common/SelectWithApi';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
 import { sanitizeObjectValue } from '../../../../common/utils/sanitizeObjectValue';
+import { buildProductUnitOptions } from '../../../../common/utils/uomFormat';
 import { useCreateStockTransferMutation } from '../api/stockTransferEndpoints';
 import type { ICreateStockTransferPayload } from '../types/stockTransferTypes';
 
@@ -28,6 +29,7 @@ interface ITransferFormValues {
   items: Array<{
     product_id: number;
     variant_id?: number;
+    unit_id?: number;
     quantity_sent: number;
   }>;
 }
@@ -61,6 +63,7 @@ const CreateStockTransferModal = () => {
       items: values.items.map((item) => ({
         product_id: Number(item.product_id),
         variant_id: item.variant_id ? Number(item.variant_id) : undefined,
+        unit_id: item.unit_id ? Number(item.unit_id) : undefined,
         quantity_sent: Number(item.quantity_sent),
       })),
     }) as unknown as ICreateStockTransferPayload;
@@ -160,12 +163,23 @@ const CreateStockTransferModal = () => {
             <>
               {fields.map(({ key, name, ...restField }, index) => {
                 const currentProductId = form.getFieldValue(['items', name, 'product_id']);
+                const currentVariantId = form.getFieldValue(['items', name, 'variant_id']);
+                const currentUnitId = form.getFieldValue(['items', name, 'unit_id']);
                 const currentProduct = products.find((p) => Number(p.id) === Number(currentProductId));
                 const variantOpts =
                   currentProduct?.variants?.map((v) => ({
                     label: `${v.variant_name} (${v.sku})`,
                     value: v.id,
                   })) || [];
+                const currentVariant = currentProduct?.variants?.find(
+                  (v) => Number(v.id) === Number(currentVariantId),
+                );
+                const unitOptions = currentProduct
+                  ? buildProductUnitOptions(currentProduct, currentVariant)
+                  : [];
+                const currentUnit =
+                  unitOptions.find((u) => Number(u.unit_id) === Number(currentUnitId)) ||
+                  unitOptions[0];
 
                 return (
                   <Row
@@ -180,7 +194,7 @@ const CreateStockTransferModal = () => {
                       border: '1px solid #f0f0f0',
                     }}
                   >
-                    <Col xs={24} sm={10}>
+                    <Col xs={24} sm={8}>
                       <Form.Item
                         {...restField}
                         name={[name, 'product_id']}
@@ -196,14 +210,17 @@ const CreateStockTransferModal = () => {
                             label: `${p.title} (${p.sku})`,
                             value: p.id,
                           }))}
-                          onChange={() => {
+                          onChange={(val) => {
                             form.setFieldValue(['items', name, 'variant_id'], undefined);
+                            const prod = products.find((p) => Number(p.id) === Number(val));
+                            const opts = prod ? buildProductUnitOptions(prod) : [];
+                            form.setFieldValue(['items', name, 'unit_id'], opts[0]?.unit_id);
                           }}
                         />
                       </Form.Item>
                     </Col>
 
-                    <Col xs={24} sm={7}>
+                    <Col xs={24} sm={6}>
                       <Form.Item
                         {...restField}
                         name={[name, 'variant_id']}
@@ -219,7 +236,25 @@ const CreateStockTransferModal = () => {
                       </Form.Item>
                     </Col>
 
-                    <Col xs={18} sm={5}>
+                    <Col xs={12} sm={4}>
+                      <Form.Item
+                        {...restField}
+                        name={[name, 'unit_id']}
+                        label={index === 0 ? 'Unit' : ''}
+                        style={{ marginBottom: 0 }}
+                      >
+                        <Select
+                          placeholder='Unit'
+                          disabled={unitOptions.length === 0}
+                          options={unitOptions.map((u) => ({
+                            label: u.unit_name,
+                            value: u.unit_id,
+                          }))}
+                        />
+                      </Form.Item>
+                    </Col>
+
+                    <Col xs={12} sm={4}>
                       <Form.Item
                         {...restField}
                         name={[name, 'quantity_sent']}
@@ -228,8 +263,9 @@ const CreateStockTransferModal = () => {
                         style={{ marginBottom: 0 }}
                       >
                         <InputNumber
-                          min={1}
-                          precision={0}
+                          min={currentUnit?.allow_decimal ? 0.001 : 1}
+                          step={currentUnit?.allow_decimal ? 0.5 : 1}
+                          precision={currentUnit?.allow_decimal ? 3 : 0}
                           placeholder='Qty'
                           style={{ width: '100%' }}
                         />

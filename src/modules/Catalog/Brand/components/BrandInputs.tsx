@@ -29,12 +29,17 @@ const BrandInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='Brand Name'
           placeholder='Enter brand name'
           required
+          rules={[{ max: 150, message: 'Brand name must be 150 characters or less' }]}
           md={12}
         />
         <FormInputText
           name='website'
           label='Website'
-          placeholder='https://...'
+          placeholder='https://example.com'
+          rules={[
+            { type: 'url', message: 'Please enter a valid URL (e.g. https://example.com)' },
+            { max: 255, message: 'Website URL must be 255 characters or less' },
+          ]}
           md={12}
         />
         <FormInputSelect

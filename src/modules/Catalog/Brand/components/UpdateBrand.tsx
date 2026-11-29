@@ -31,7 +31,13 @@ const UpdateBrand = ({ id }: Props) => {
   }, [data, form]);
 
   const onFinish = (values: ICreateBrand) => {
-    const formData = sanitizeFormData(values, { fileKeys: ['logo'] });
+    const hadInitialLogo = Boolean(data?.data?.logo);
+    const hasCurrentLogo = Array.isArray(values.logo) && values.logo.length > 0;
+    const payload: ICreateBrand = {
+      ...values,
+      ...(hadInitialLogo && !hasCurrentLogo ? { remove_logo: true } : {}),
+    };
+    const formData = sanitizeFormData(payload, { fileKeys: ['logo'] });
 
     updateBrand({ body: formData, id });
   };

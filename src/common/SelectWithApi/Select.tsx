@@ -1,13 +1,21 @@
 import type { FormItemProps, SelectProps, TreeSelectProps } from 'antd';
 import { Col, Empty, Form, Select, Spin, TreeSelect } from 'antd';
 import React, { useMemo } from 'react';
-import type { IAccountHeadTreeNode, IOrderSelect, IVariantSelect } from './selectTypes';
+import type {
+  IAccountHeadTreeNode,
+  ICategoryTreeNode,
+  IOrderSelect,
+  IUnitSelect,
+  IVariantSelect,
+} from './selectTypes';
 import {
   useGetAccountSelectQuery,
   useGetAccountHeadTreeQuery,
   useGetAccountHeadSelectQuery,
   useGetBrandSelectQuery,
   useGetCategorySelectQuery,
+  useGetCategoryTreeSelectQuery,
+  useGetUnitSelectQuery,
   useGetCustomerSelectQuery,
   useGetProductSelectQuery,
   useGetRoleSelectQuery,
@@ -240,6 +248,157 @@ export const SelectCategory = (
   });
 };
 
+const transformCategoryTree = (
+  nodes?: ICategoryTreeNode[],
+  excludeId?: string | number,
+): TreeSelectProps['treeData'] => {
+  if (!nodes?.length) return [];
+  return nodes
+    .filter(
+      (node) =>
+        (!excludeId || String(node.id) !== String(excludeId)) &&
+        node.is_active !== false,
+    )
+    .map((node) => ({
+      title: node.name,
+      label: node.name,
+      value: Number(node.id),
+      key: Number(node.id),
+      children: transformCategoryTree(node.children, excludeId),
+    }));
+};
+
+export const TreeSelectCategory = (props: TreeSelectHeadProps) => {
+  const { data, isLoading } = useGetCategoryTreeSelectQuery();
+  const {
+    label = 'Category',
+    name = 'category_id',
+    required = false,
+    disabled = false,
+    layout = 'vertical',
+    xs = 24,
+    sm = 24,
+    md = 24,
+    lg = 12,
+    xl,
+    xxl,
+    size = 'middle',
+    placeholder = 'Select Category',
+    allowClear = true,
+    standalone = false,
+    colWrap = false,
+    style,
+    treeDefaultExpandAll = true,
+    excludeId,
+    onChange,
+    value,
+    ...rest
+  } = props;
+
+  const treeData = useMemo(
+    () => transformCategoryTree(data?.data, excludeId),
+    [data?.data, excludeId],
+  );
+
+  const safeValue = useMemo(() => {
+    if (value === undefined || value === null || value === '') {
+      return undefined;
+    }
+    const numeric = Number(value);
+    return Number.isNaN(numeric) ? undefined : numeric;
+  }, [value]);
+
+  const treeSelectNode = (
+    <TreeSelect
+      treeData={treeData}
+      loading={isLoading}
+      placeholder={placeholder}
+      allowClear={allowClear}
+      treeDefaultExpandAll={treeDefaultExpandAll}
+      showSearch
+      treeNodeFilterProp='title'
+      size={size}
+      disabled={disabled}
+      style={{ width: '100%', ...style }}
+      onChange={onChange}
+      value={safeValue}
+    />
+  );
+
+  if (standalone) {
+    if (
+      colWrap ||
+      props.xs !== undefined ||
+      props.sm !== undefined ||
+      props.md !== undefined ||
+      props.lg !== undefined
+    ) {
+      return (
+        <Col xs={xs} sm={sm} md={md} lg={lg} xl={xl} xxl={xxl}>
+          {treeSelectNode}
+        </Col>
+      );
+    }
+    return treeSelectNode;
+  }
+
+  return (
+    <Col xs={xs} sm={sm} md={md} lg={lg} xl={xl} xxl={xxl}>
+      <Form.Item
+        name={name}
+        label={label}
+        rules={[{ required, message: `${label} is required` }]}
+        layout={layout}
+        {...rest}
+      >
+        {treeSelectNode}
+      </Form.Item>
+    </Col>
+  );
+};
+
+export const SelectUnit = ({
+  onSelectUnit,
+  onChange,
+  ...props
+}: SelectItemProps & { onSelectUnit?: (unit?: IUnitSelect) => void }) => {
+  const { data, isLoading } = useGetUnitSelectQuery();
+  const unitMap = useMemo(() => {
+    const map = new Map<string, IUnitSelect>();
+    data?.data?.forEach((u) => {
+      map.set(String(u.id), u);
+    });
+    return map;
+  }, [data?.data]);
+
+  const options = data?.data?.length
+    ? data.data.map((u) => ({
+        label: `${u.name} (${u.code})`,
+        value: Number(u.id),
+      }))
+    : [];
+
+  const handleChange: SelectProps['onChange'] = (val, option) => {
+    if (onChange) {
+      onChange(val, option);
+    }
+    if (onSelectUnit) {
+      onSelectUnit(val !== undefined && val !== null ? unitMap.get(String(val)) : undefined);
+    }
+  };
+
+  return renderCustomSelect({
+    props: {
+      ...props,
+      onChange: handleChange,
+    },
+    defaultLabel: 'Unit',
+    defaultName: 'unit_id',
+    options,
+    isLoading,
+  });
+};
+
 export const SelectBrand = (props: SelectItemProps) => {
   const { data, isLoading } = useGetBrandSelectQuery();
   const options = data?.data?.length
@@ -380,7 +539,7 @@ export const SelectAccount = ({
         .filter((acc) => !accountCategory || acc.account_category === accountCategory)
         .filter((acc) => !accountType || acc.account_type === accountType)
         .map((acc) => ({
-          label: `${acc.name} (${acc.account_type}${acc.account_number ? ' - ' + acc.account_number : ''}) — ৳${Number(acc.current_balance ?? 0).toLocaleString()}`,
+          label: `${acc.name}${acc.account_number ? ' (' + acc.account_number + ')' : ''} — ৳${Number(acc.current_balance ?? 0).toLocaleString()}`,
           value: acc.id,
         }))
     : [];

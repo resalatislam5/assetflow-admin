@@ -20,7 +20,7 @@ import {
   FormInputText,
   FormInputTextArea,
 } from '../../../common/Form/FormIInput';
-import { SelectAccount } from '../../../common/SelectWithApi';
+import { PaymentMethodWithAccount } from '../../../common/SelectWithApi';
 import {
   useCreatePaymentMutation,
   useGetInvoicesForPaymentSelectQuery,
@@ -28,20 +28,10 @@ import {
 import type {
   ICreatePayment,
   IInvoiceSelectForPayment,
-  PaymentMethod,
   PaymentStatus,
 } from '../types/paymentTypes';
 
 const { Text } = Typography;
-
-const PAYMENT_METHOD_OPTIONS: { label: string; value: PaymentMethod }[] = [
-  { label: 'Cash', value: 'CASH' },
-  { label: 'Credit / Debit Card', value: 'CARD' },
-  { label: 'Mobile Banking (bKash/Nagad/Rocket)', value: 'MOBILE_BANKING' },
-  { label: 'Online Payment Gateway', value: 'GATEWAY' },
-  { label: 'Loyalty Points', value: 'LOYALTY_POINTS' },
-  { label: 'Other', value: 'OTHER' },
-];
 
 const STATUS_OPTIONS: { label: string; value: PaymentStatus }[] = [
   { label: 'Completed', value: 'COMPLETED' },
@@ -241,22 +231,15 @@ const CreatePaymentModal = ({ defaultInvoiceId, defaultDueAmount }: Props) => {
           </Col>
         )}
 
-        <FormInputSelect
-          name='payment_method'
-          label='Payment Method'
-          required
-          xs={24}
-          sm={12}
-          options={PAYMENT_METHOD_OPTIONS}
-        />
-
-        <SelectAccount
-          name='account_id'
-          label='Payment Account'
-          placeholder='Select financial account'
-          xs={24}
-          sm={12}
-          required={selectedMethod === 'CASH' || selectedMethod === 'CARD' || selectedMethod === 'MOBILE_BANKING'}
+        <PaymentMethodWithAccount
+          form={form}
+          methodName='payment_method'
+          methodLabel='Payment Method'
+          accountName='account_id'
+          accountLabel='Payment Account'
+          required={Boolean(selectedMethod)}
+          methodMd={12}
+          accountMd={12}
         />
 
         <FormInputNumber

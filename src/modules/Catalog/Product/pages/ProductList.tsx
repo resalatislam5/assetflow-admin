@@ -1,5 +1,12 @@
-import { Col, Select, Space, Tag } from 'antd';
+import {
+  DownloadOutlined,
+  PrinterOutlined,
+  UploadOutlined,
+} from '@ant-design/icons';
+import { Button, Col, Select, Space, Tag } from 'antd';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import * as XLSX from 'xlsx-js-style';
 import { openModal } from '../../../../app/features/modalSlice';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import AntTable from '../../../../common/Table/AntTable';
@@ -11,11 +18,16 @@ import ViewButton from '../../../../common/Button/ViewButton';
 import { useQueryParams } from '../../../../common/hooks/useQueryParams';
 import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
-import { SelectBrand, SelectCategory } from '../../../../common/SelectWithApi/Select';
+import {
+  SelectBrand,
+  TreeSelectCategory,
+} from '../../../../common/SelectWithApi/Select';
 import {
   useDeleteProductMutation,
   useGetProductListQuery,
 } from '../api/productEndpoints';
+import BarcodeLabelModal from '../components/BarcodeLabelModal';
+import BulkImportProductsModal from '../components/BulkImportProductsModal';
 import ViewProduct from '../components/ViewProduct';
 import type { IProductList, IProductQuery } from '../types/productTypes';
 
@@ -23,6 +35,7 @@ const ProductList = () => {
   const { can_create, can_delete, can_update } = useCheckPermission('PRODUCT');
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const [selectedProducts, setSelectedProducts] = useState<IProductList[]>([]);
   const { query, setQuery } = useQueryParams<IProductQuery>();
   const { data, isLoading, isFetching } = useGetProductListQuery(query);
   const [deleteProduct, { isLoading: isDeleting }] = useDeleteProductMutation();
@@ -33,6 +46,31 @@ const ProductList = () => {
     ARCHIVED: 'default',
   };
 
+  const handleExportExcel = () => {
+    const rows = (data?.data || []).map((p) => ({
+      Title: p.title,
+      SKU: p.sku,
+      Barcode: p.barcode || '',
+      ShortCode: p.short_code || '',
+      Type: p.product_type || 'STANDARD',
+      Tracking: p.tracking_type || 'NONE',
+      Category: p.category_name || '',
+      Brand: p.brand_name || '',
+      Unit: p.unit || 'PCS',
+      PurchasePrice: Number(p.purchase_price || 0),
+      BasePrice: Number(p.base_price || 0),
+      MRP: Number(p.mrp || 0),
+      StockQty: Number(p.stock_quantity || 0),
+      VariantsCount: Number(p.variants_count || 0),
+      Status: p.status,
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Products');
+    XLSX.writeFile(workbook, 'products_export.xlsx');
+  };
+
   return (
     <ContainerLayout
       onClick={() => navigate('/catalog/products/create')}
@@ -41,11 +79,13 @@ const ProductList = () => {
       additionalFilter={
         <>
           <Col xs={24} sm={12} lg={4}>
-            <SelectCategory
+            <TreeSelectCategory
               standalone
               placeholder='Filter by Category'
               value={query.category_id ? Number(query.category_id) : undefined}
-              onChange={(val) => setQuery({ category_id: val })}
+              onChange={(val) =>
+                setQuery({ category_id: val ? Number(val) : undefined })
+              }
             />
           </Col>
           <Col xs={24} sm={12} lg={4}>
@@ -56,10 +96,10 @@ const ProductList = () => {
               onChange={(val) => setQuery({ brand_id: val })}
             />
           </Col>
-          <Col xs={24} sm={12} lg={4}>
+          <Col xs={24} sm={12} lg={3}>
             <Select
               style={{ width: '100%' }}
-              placeholder='Filter by Status'
+              placeholder='Status'
               allowClear
               value={query.status}
               onChange={(val) => setQuery({ status: val })}
@@ -70,7 +110,7 @@ const ProductList = () => {
               ]}
             />
           </Col>
-          <Col xs={24} sm={12} lg={4}>
+          <Col xs={24} sm={12} lg={3}>
             <Select
               style={{ width: '100%' }}
               placeholder='Product Type'
@@ -84,10 +124,10 @@ const ProductList = () => {
               ]}
             />
           </Col>
-          <Col xs={24} sm={12} lg={4}>
+          <Col xs={24} sm={12} lg={3}>
             <Select
               style={{ width: '100%' }}
-              placeholder='Tracking Type'
+              placeholder='Tracking'
               allowClear
               value={query.tracking_type}
               onChange={(val) => setQuery({ tracking_type: val })}
@@ -98,6 +138,68 @@ const ProductList = () => {
               ]}
             />
           </Col>
+          <Col xs={24} sm={12} lg={3}>
+            <Select
+              style={{ width: '100%' }}
+              placeholder='POS Favorite'
+              allowClear
+              value={
+                query.is_pos_favorite !== undefined
+                  ? String(query.is_pos_favorite)
+                  : undefined
+              }
+              onChange={(val) => setQuery({ is_pos_favorite: val })}
+              options={[
+                { label: 'POS Favorites', value: 'true' },
+                { label: 'Non-Favorites', value: 'false' },
+              ]}
+            />
+          </Col>
+          <Col>
+            <Space wrap>
+              {can_create && (
+                <Button
+                  icon={<UploadOutlined />}
+                  onClick={() =>
+                    dispatch(
+                      openModal({
+                        title: 'Bulk Import Products',
+                        content: <BulkImportProductsModal />,
+                        open: true,
+                        width: 1000,
+                      }),
+                    )
+                  }
+                >
+                  Import
+                </Button>
+              )}
+              <Button icon={<DownloadOutlined />} onClick={handleExportExcel}>
+                Export
+              </Button>
+              {selectedProducts.length > 0 && (
+                <Button
+                  type='primary'
+                  ghost
+                  icon={<PrinterOutlined />}
+                  onClick={() =>
+                    dispatch(
+                      openModal({
+                        title: `Print Barcode Labels (${selectedProducts.length})`,
+                        content: (
+                          <BarcodeLabelModal products={selectedProducts} />
+                        ),
+                        open: true,
+                        width: 1000,
+                      }),
+                    )
+                  }
+                >
+                  Print Labels ({selectedProducts.length})
+                </Button>
+              )}
+            </Space>
+          </Col>
         </>
       }
     >
@@ -107,6 +209,10 @@ const ProductList = () => {
         loading={isLoading || isFetching}
         bordered
         total={data?.total}
+        rowSelection={{
+          selectedRowKeys: selectedProducts.map((p) => p.id),
+          onChange: (_, rows) => setSelectedProducts(rows),
+        }}
         columns={[
           {
             dataIndex: 'primary_image',
@@ -161,7 +267,40 @@ const ProductList = () => {
             key: 'brand_name',
             title: 'Brand',
             width: 110,
-            render: (brand: string) => (brand ? <Tag color='purple'>{brand}</Tag> : '—'),
+            render: (brand: string) =>
+              brand ? <Tag color='purple'>{brand}</Tag> : '—',
+          },
+          {
+            dataIndex: 'stock_quantity',
+            key: 'stock_quantity',
+            title: 'Stock',
+            width: 95,
+            render: (qty: number, record: IProductList) => {
+              if (record.product_type === 'SERVICE') {
+                return <Tag>Service</Tag>;
+              }
+              const stockVal = Number(qty || 0);
+              const alertQty = Number(record.alert_quantity ?? 5);
+              const color =
+                stockVal <= 0
+                  ? 'red'
+                  : stockVal <= alertQty
+                    ? 'orange'
+                    : 'green';
+              return (
+                <Tag color={color}>
+                  {stockVal} {record.unit || 'PCS'}
+                </Tag>
+              );
+            },
+          },
+          {
+            dataIndex: 'variants_count',
+            key: 'variants_count',
+            title: 'Variants',
+            width: 90,
+            render: (count: number) =>
+              Number(count || 0) > 0 ? <Tag color='cyan'>{count}</Tag> : '—',
           },
           {
             dataIndex: 'base_price',
@@ -172,9 +311,13 @@ const ProductList = () => {
               const now = new Date();
               const hasStart = Boolean(record.special_price_start);
               const hasEnd = Boolean(record.special_price_end);
-              const isStarted = !hasStart || new Date(record.special_price_start as string) <= now;
-              const isNotEnded = !hasEnd || new Date(record.special_price_end as string) >= now;
-              const isActive = Boolean(record.special_price) && isStarted && isNotEnded;
+              const isStarted =
+                !hasStart ||
+                new Date(record.special_price_start as string) <= now;
+              const isNotEnded =
+                !hasEnd || new Date(record.special_price_end as string) >= now;
+              const isActive =
+                Boolean(record.special_price) && isStarted && isNotEnded;
 
               return (
                 <div>
@@ -194,7 +337,13 @@ const ProductList = () => {
                     >
                       Sale: ৳{Number(record.special_price).toFixed(2)}
                       {!isActive && (
-                        <span style={{ fontSize: 10, display: 'block', color: '#999' }}>
+                        <span
+                          style={{
+                            fontSize: 10,
+                            display: 'block',
+                            color: '#999',
+                          }}
+                        >
                           {!isStarted ? 'Scheduled' : 'Expired'}
                         </span>
                       )}
@@ -203,13 +352,6 @@ const ProductList = () => {
                 </div>
               );
             },
-          },
-          {
-            dataIndex: 'unit',
-            key: 'unit',
-            title: 'Unit',
-            width: 80,
-            render: (unit: string) => unit || 'PCS',
           },
           {
             dataIndex: 'status',
@@ -238,7 +380,7 @@ const ProductList = () => {
           {
             title: 'Action',
             key: 'action',
-            width: 150,
+            width: 185,
             render: (_, record) => (
               <Space>
                 <ViewButton
@@ -249,6 +391,20 @@ const ProductList = () => {
                         content: <ViewProduct id={record.id} />,
                         open: true,
                         width: 1000,
+                      }),
+                    )
+                  }
+                />
+                <Button
+                  size='small'
+                  icon={<PrinterOutlined />}
+                  onClick={() =>
+                    dispatch(
+                      openModal({
+                        title: 'Print Barcode Label',
+                        content: <BarcodeLabelModal products={[record]} />,
+                        open: true,
+                        width: 800,
                       }),
                     )
                   }

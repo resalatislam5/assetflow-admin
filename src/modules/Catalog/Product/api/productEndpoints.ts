@@ -2,7 +2,10 @@ import { api } from '../../../../app/api/api';
 import { CREATE_TAG } from '../../../../app/utils/CreateTags';
 import type { Response } from '../../../../common/types/common.type';
 import type {
+  IBulkImportProductPayload,
+  IBulkImportResult,
   ICreateProduct,
+  IPOSBarcodeMatch,
   IProductList,
   IProductQuery,
   IViewProduct,
@@ -23,9 +26,25 @@ const productEndpoints = api.injectEndpoints({
       }),
       providesTags: () => [CREATE_TAG('PRODUCT')],
     }),
+    lookupProductByBarcode: build.query<Response<IPOSBarcodeMatch>, string>({
+      query: (code) => ({
+        url: `/admin/products/barcode/${encodeURIComponent(code)}`,
+      }),
+    }),
     createProduct: build.mutation<Response<string>, ICreateProduct | FormData>({
       query: (body) => ({
         url: '/admin/products',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: () => [CREATE_TAG('PRODUCT')],
+    }),
+    bulkImportProducts: build.mutation<
+      Response<IBulkImportResult>,
+      IBulkImportProductPayload
+    >({
+      query: (body) => ({
+        url: '/admin/products/bulk-import',
         method: 'POST',
         body,
       }),
@@ -49,31 +68,15 @@ const productEndpoints = api.injectEndpoints({
       }),
       invalidatesTags: () => [CREATE_TAG('PRODUCT')],
     }),
-    getProductSelect: build.query<
-      Response<
-        Array<{
-          id: number | string;
-          title: string;
-          sku: string;
-          base_price: number;
-          variants?: Array<{ id: number | string; variant_name: string; sku: string }>;
-        }>
-      >,
-      void
-    >({
-      query: () => ({
-        url: '/admin/products/select',
-      }),
-      providesTags: () => [CREATE_TAG('PRODUCT')],
-    }),
   }),
 });
 
 export const {
   useGetProductListQuery,
   useGetSingleProductQuery,
-  useGetProductSelectQuery,
+  useLazyLookupProductByBarcodeQuery,
   useCreateProductMutation,
+  useBulkImportProductsMutation,
   useUpdateProductMutation,
   useDeleteProductMutation,
 } = productEndpoints;

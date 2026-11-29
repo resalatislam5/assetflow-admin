@@ -19,7 +19,6 @@ import ProfileLayout from '../modules/Profile/layout/ProfileLayout';
 import ChangePassword from '../modules/Profile/pages/ChangePassword';
 import ProfileSettings from '../modules/Profile/pages/ProfileSetting';
 import Themes from '../modules/Profile/pages/Themes';
-import RecoveryList from '../modules/Recovery/pages/RecoveryList';
 import AuditLogReport from '../modules/Report/AuditLog/pages/AuditLogReport';
 import CustomerAuditLogReport from '../modules/Report/CustomerAuditLog/pages/CustomerAuditLogReport';
 import AccountLedger from '../modules/Report/OnlyGetReport/pages/AccountLedger';
@@ -45,6 +44,8 @@ import PayrollList from '../modules/Payroll/PayrollList/pages/PayrollList';
 import StoreList from '../modules/Store/pages/StoreList';
 import CategoryList from '../modules/Catalog/Category/pages/CategoryList';
 import BrandList from '../modules/Catalog/Brand/pages/BrandList';
+import UnitList from '../modules/Catalog/Unit/pages/UnitList';
+import AttributeList from '../modules/Catalog/Attribute/pages/AttributeList';
 import ProductList from '../modules/Catalog/Product/pages/ProductList';
 import CreateProductPage from '../modules/Catalog/Product/pages/CreateProductPage';
 import UpdateProductPage from '../modules/Catalog/Product/pages/UpdateProductPage';
@@ -75,6 +76,7 @@ import TrialBalanceReport from '../modules/Report/TrialBalance/pages/TrialBalanc
 import IncomeStatementReport from '../modules/Report/IncomeStatement/pages/IncomeStatementReport';
 import BalanceSheetReport from '../modules/Report/BalanceSheet/pages/BalanceSheetReport';
 import CustomerLedgerReport from '../modules/Report/CustomerLedger/pages/CustomerLedgerReport';
+import SupplierLedgerReport from '../modules/Report/SupplierLedger/pages/SupplierLedgerReport';
 import PaymentList from '../modules/Payment/pages/PaymentList';
 import RefundList from '../modules/Payment/pages/RefundList';
 
@@ -121,12 +123,6 @@ export const AppRoutes: IAppRoutes[] = [
     ),
     name: 'PROFILE',
     isGuarded: false,
-  },
-  {
-    path: '/recovery',
-    element: <RecoveryList />,
-    name: 'RECOVERY',
-    isGuarded: true,
   },
   {
     path: '/account/account',
@@ -393,6 +389,18 @@ export const AppRoutes: IAppRoutes[] = [
     isGuarded: true,
   },
   {
+    path: '/catalog/units',
+    element: <UnitList />,
+    name: 'UNIT',
+    isGuarded: true,
+  },
+  {
+    path: '/catalog/attributes',
+    element: <AttributeList />,
+    name: 'ATTRIBUTE',
+    isGuarded: true,
+  },
+  {
     path: '/catalog/products',
     element: <ProductList />,
     name: 'PRODUCT',
@@ -654,6 +662,12 @@ export const AppRoutes: IAppRoutes[] = [
     path: '/report/customer-ledger',
     element: <CustomerLedgerReport />,
     name: 'CUSTOMER_LEDGER_REPORT',
+    isGuarded: true,
+  },
+  {
+    path: '/report/supplier-ledger',
+    element: <SupplierLedgerReport />,
+    name: 'SUPPLIER_LEDGER_REPORT',
     isGuarded: true,
   },
 ];

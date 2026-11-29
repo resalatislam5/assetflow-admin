@@ -5,6 +5,7 @@ import type {
   ICreatePurchaseReturn,
   IPurchaseReturnList,
   IPurchaseReturnQuery,
+  IUpdatePurchaseReturnStatus,
   IViewPurchaseReturn,
 } from '../types/purchaseReturnTypes';
 
@@ -34,6 +35,26 @@ const purchaseReturnEndpoints = api.injectEndpoints({
         CREATE_TAG('STOCK'),
         CREATE_TAG('ACCOUNT'),
         CREATE_TAG('SUPPLIER'),
+        CREATE_TAG('SUPPLIER_LEDGER'),
+        CREATE_TAG('PRODUCT'),
+      ],
+    }),
+    updatePurchaseReturnStatus: build.mutation<
+      Response<string>,
+      { id: string | number; body: IUpdatePurchaseReturnStatus }
+    >({
+      query: ({ id, body }) => ({
+        url: `/admin/purchase-returns/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: () => [
+        CREATE_TAG('PURCHASE'),
+        CREATE_TAG('STOCK'),
+        CREATE_TAG('ACCOUNT'),
+        CREATE_TAG('SUPPLIER'),
+        CREATE_TAG('SUPPLIER_LEDGER'),
+        CREATE_TAG('PRODUCT'),
       ],
     }),
     deletePurchaseReturn: build.mutation<Response<string>, string | number>({
@@ -46,6 +67,8 @@ const purchaseReturnEndpoints = api.injectEndpoints({
         CREATE_TAG('STOCK'),
         CREATE_TAG('ACCOUNT'),
         CREATE_TAG('SUPPLIER'),
+        CREATE_TAG('SUPPLIER_LEDGER'),
+        CREATE_TAG('PRODUCT'),
       ],
     }),
   }),
@@ -55,5 +78,6 @@ export const {
   useGetPurchaseReturnListQuery,
   useGetSinglePurchaseReturnQuery,
   useCreatePurchaseReturnMutation,
+  useUpdatePurchaseReturnStatusMutation,
   useDeletePurchaseReturnMutation,
 } = purchaseReturnEndpoints;

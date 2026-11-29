@@ -2,6 +2,8 @@ export interface IPurchaseReturnItemInput {
   purchase_item_id?: number | string;
   product_id: number | string;
   variant_id?: number | string;
+  unit_id?: number | string;
+  unit_name?: string;
   quantity: number;
   unit_cost: number;
   reason?: string;
@@ -14,6 +16,7 @@ export interface ICreatePurchaseReturn {
   warehouse_id?: number | string;
   return_date?: string;
   refund_amount?: number;
+  payment_method?: 'CASH' | 'BANK' | 'MOBILE_BANKING';
   payment_account_id?: number | string;
   status?: 'PENDING' | 'APPROVED' | 'COMPLETED' | 'CANCELLED';
   reason?: string;
@@ -63,6 +66,11 @@ export interface IPurchaseReturnList {
 
 export interface IViewPurchaseReturn extends IPurchaseReturnList {
   items: IPurchaseReturnItem[];
+}
+
+export interface IUpdatePurchaseReturnStatus {
+  status: 'PENDING' | 'APPROVED' | 'COMPLETED' | 'CANCELLED';
+  reason?: string;
 }
 
 export type IPurchaseReturnQuery = Partial<{

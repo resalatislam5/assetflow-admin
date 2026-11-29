@@ -31,7 +31,7 @@ const supplierPaymentEndpoints = api.injectEndpoints({
     }),
     createSupplierPayment: build.mutation<
       Response<{ id: number }>,
-      ICreateSupplierPayment
+      FormData | ICreateSupplierPayment
     >({
       query: (body) => ({
         url: '/admin/supplier-payments',
@@ -43,6 +43,7 @@ const supplierPaymentEndpoints = api.injectEndpoints({
         CREATE_TAG('SUPPLIER'),
         CREATE_TAG('ACCOUNT'),
         CREATE_TAG('PURCHASE'),
+        CREATE_TAG('SUPPLIER_LEDGER'),
       ],
     }),
     deleteSupplierPayment: build.mutation<Response<string>, string | number>({
@@ -55,6 +56,7 @@ const supplierPaymentEndpoints = api.injectEndpoints({
         CREATE_TAG('SUPPLIER'),
         CREATE_TAG('ACCOUNT'),
         CREATE_TAG('PURCHASE'),
+        CREATE_TAG('SUPPLIER_LEDGER'),
       ],
     }),
   }),

@@ -52,6 +52,16 @@ const ViewSupplier = ({ id }: Props) => {
             ৳ {currentBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
           </strong>
         </Descriptions.Item>
+        <Descriptions.Item label='Total Purchases'>
+          <strong style={{ color: '#0958d9' }}>
+            ৳ {Number(supplier.total_purchases || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+          </strong>
+        </Descriptions.Item>
+        <Descriptions.Item label='Total Paid'>
+          <strong style={{ color: '#52c41a' }}>
+            ৳ {Number(supplier.total_paid || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+          </strong>
+        </Descriptions.Item>
         <Descriptions.Item label='Address' span={2}>
           {supplier.address || 'N/A'}
         </Descriptions.Item>

@@ -1,3 +1,5 @@
+import type { IProductPriceTierMeta, IProductUnitMeta } from '../utils/uomFormat';
+
 export type IUserSelect = {
   id: string | number;
   name: string;
@@ -13,6 +15,42 @@ export type ICategorySelect = {
   id: string | number;
   name: string;
   parent_id?: string | number;
+  attribute_ids?: number[];
+};
+
+export type ICategoryTreeNode = {
+  id: number | string;
+  parent_id?: number | string | null;
+  name: string;
+  slug: string;
+  image?: string;
+  display_order?: number;
+  is_active?: boolean;
+  status?: 'ACTIVE' | 'INACTIVE';
+  attribute_ids?: number[];
+  children?: ICategoryTreeNode[];
+};
+
+export type IUnitSelect = {
+  id: number | string;
+  name: string;
+  code: string;
+  allow_decimal: boolean;
+};
+
+export type IAttributeValueSelect = {
+  id: number | string;
+  value: string;
+  color_code?: string | null;
+  display_order?: number;
+};
+
+export type IAttributeSelect = {
+  id: number | string;
+  name: string;
+  slug: string;
+  type: 'SELECT' | 'RADIO' | 'TEXT' | 'COLOR';
+  values?: IAttributeValueSelect[];
 };
 
 export type IBrandSelect = {
@@ -28,17 +66,30 @@ export type IVariantSelect = {
   purchase_price?: string | number;
   price?: string | number;
   special_price?: string | number;
+  wholesale_price?: string | number;
+  min_selling_price?: string | number;
+  attributes_json?: Record<string, unknown>;
 };
 
 export type IProductSelect = {
   id: string | number;
   title: string;
   sku: string;
+  product_type?: 'STANDARD' | 'SERVICE' | 'COMBO';
+  unit_id?: number | string | null;
+  unit_name?: string;
+  unit?: string;
+  unit_allow_decimal?: boolean;
+  allow_fractional_qty?: boolean;
   base_price?: string | number;
   purchase_price?: string | number;
   special_price?: string | number;
+  wholesale_price?: string | number;
+  min_selling_price?: string | number;
   has_variants?: boolean;
   variants?: IVariantSelect[];
+  product_units?: IProductUnitMeta[];
+  price_tiers?: IProductPriceTierMeta[];
 };
 
 export type IWarehouseSelect = {

@@ -8,7 +8,7 @@ import {
 } from 'antd';
 import { useGetSinglePurchaseQuery } from '../api/purchaseEndpoints';
 import { dateAndTimeFormat } from '../../../../common/utils/helper.function';
-import type { IPurchaseItem } from '../types/purchaseTypes';
+import type { IPurchaseItem, IPurchaseLinkedPayment } from '../types/purchaseTypes';
 
 type Props = {
   id: string | number;
@@ -95,9 +95,6 @@ const ViewPurchase = ({ id }: Props) => {
         <Descriptions.Item label='Purchase Date'>
           {purchase.purchase_date ? dateAndTimeFormat(purchase.purchase_date) : 'N/A'}
         </Descriptions.Item>
-        <Descriptions.Item label='Payment Account'>
-          {purchase.payment_account_name || 'N/A'}
-        </Descriptions.Item>
         <Descriptions.Item label='Subtotal'>
           ৳ {Number(purchase.subtotal_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
         </Descriptions.Item>
@@ -178,8 +175,18 @@ const ViewPurchase = ({ id }: Props) => {
             title: 'Quantity',
             dataIndex: 'quantity',
             key: 'quantity',
-            width: 90,
+            width: 150,
             align: 'center',
+            render: (qty, record) => (
+              <div>
+                <strong>{Number(qty)}</strong> {record.unit_name || ''}
+                {Number(record.conversion_factor || 1) > 1 && record.base_quantity !== undefined && (
+                  <div style={{ fontSize: 11, color: '#64748b' }}>
+                    (= {Number(record.base_quantity)} Base)
+                  </div>
+                )}
+              </div>
+            ),
           },
           {
             title: 'Unit Cost',
@@ -206,6 +213,61 @@ const ViewPurchase = ({ id }: Props) => {
           },
         ]}
       />
+
+      {purchase.payments && purchase.payments.length > 0 && (
+        <>
+          <Typography.Title level={5} style={{ marginTop: 20, marginBottom: 8 }}>
+            Settlement & Payment Vouchers
+          </Typography.Title>
+          <Table<IPurchaseLinkedPayment>
+            dataSource={purchase.payments}
+            rowKey='id'
+            pagination={false}
+            size='small'
+            bordered
+            columns={[
+              {
+                title: 'Voucher No',
+                dataIndex: 'payment_number',
+                key: 'payment_number',
+                width: 140,
+                render: (text) => <strong style={{ color: '#0958d9' }}>{text}</strong>,
+              },
+              {
+                title: 'Date',
+                dataIndex: 'payment_date',
+                key: 'payment_date',
+                width: 130,
+                render: (text) => dateAndTimeFormat(text),
+              },
+              {
+                title: 'Account',
+                key: 'account',
+                render: (_t, r) => `${r.account_name} (${r.account_type})`,
+              },
+              {
+                title: 'Method',
+                dataIndex: 'payment_method',
+                key: 'payment_method',
+                width: 100,
+                render: (val) => <Tag color='purple'>{val || 'CASH'}</Tag>,
+              },
+              {
+                title: 'Amount',
+                dataIndex: 'amount',
+                key: 'amount',
+                width: 130,
+                align: 'right',
+                render: (val) => (
+                  <strong style={{ color: '#52c41a' }}>
+                    ৳ {Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  </strong>
+                ),
+              },
+            ]}
+          />
+        </>
+      )}
     </Card>
   );
 };

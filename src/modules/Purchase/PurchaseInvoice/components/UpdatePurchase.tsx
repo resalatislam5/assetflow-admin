@@ -8,7 +8,7 @@ import {
 import { sanitizeObjectValue } from '../../../../common/utils/sanitizeObjectValue';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
 import PurchaseInputs from './PurchaseInputs';
-import type { ICreatePurchase } from '../types/purchaseTypes';
+import type { ICreatePurchase, IUpdatePurchase } from '../types/purchaseTypes';
 
 type Props = {
   id: string | number;
@@ -31,13 +31,12 @@ const UpdatePurchase = ({ id }: Props) => {
         purchase_date: p.purchase_date ? (dayjs(p.purchase_date) as unknown as string) : undefined,
         discount_amount: p.discount_amount,
         shipping_cost: p.shipping_cost,
-        paid_amount: p.paid_amount,
         status: p.status,
-        payment_account_id: p.payment_account_id,
         notes: p.notes,
         items: p.items?.map((it) => ({
           product_id: it.product_id,
           variant_id: it.variant_id,
+          unit_id: it.unit_id,
           quantity: it.quantity,
           unit_cost: it.unit_cost,
           purchase_price: it.unit_cost,
@@ -49,17 +48,17 @@ const UpdatePurchase = ({ id }: Props) => {
   }, [data, form]);
 
   const onFinish = (values: ICreatePurchase) => {
-    const formattedValues: ICreatePurchase = {
-      ...values,
+    const formattedValues: IUpdatePurchase = {
       branch_id: isBranch && selectedBranchId ? selectedBranchId : values.branch_id ? Number(values.branch_id) : undefined,
+      supplier_id: values.supplier_id ? Number(values.supplier_id) : 0,
       warehouse_id: isWarehouse && selectedWarehouseId ? selectedWarehouseId : values.warehouse_id ? Number(values.warehouse_id) : undefined,
       purchase_date: values.purchase_date
         ? dayjs(values.purchase_date).toISOString()
         : undefined,
       discount_amount: Number(values.discount_amount || 0),
       shipping_cost: Number(values.shipping_cost || 0),
-      paid_amount: Number(values.paid_amount || 0),
       status: values.status || 'RECEIVED',
+      notes: values.notes,
       items: (values.items || []).map((it) => {
         const cost = Number(
           it.unit_cost !== undefined && it.unit_cost !== null
@@ -69,6 +68,7 @@ const UpdatePurchase = ({ id }: Props) => {
         return {
           product_id: it.product_id,
           variant_id: it.variant_id ? it.variant_id : undefined,
+          unit_id: it.unit_id ? Number(it.unit_id) : undefined,
           quantity: Number(it.quantity || 1),
           unit_cost: cost,
           purchase_price: cost,
@@ -90,7 +90,7 @@ const UpdatePurchase = ({ id }: Props) => {
       }),
     };
 
-    const sanitized = sanitizeObjectValue(formattedValues) as ICreatePurchase;
+    const sanitized = sanitizeObjectValue(formattedValues) as IUpdatePurchase;
 
     updatePurchase({ body: sanitized, id });
   };

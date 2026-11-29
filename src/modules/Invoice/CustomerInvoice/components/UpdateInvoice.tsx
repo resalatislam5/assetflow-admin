@@ -1,4 +1,4 @@
-﻿import { Card, Spin } from 'antd';
+import { Card, Spin } from 'antd';
 import { useForm } from 'antd/es/form/Form';
 import { useEffect } from 'react';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
@@ -33,6 +33,7 @@ const UpdateOrder = ({ record }: Props) => {
         warehouse_id: item.warehouse_id ? Number(item.warehouse_id) : undefined,
         product_id: item.product_id,
         variant_id: item.variant_id,
+        unit_id: item.unit_id ? Number(item.unit_id) : undefined,
         product_title: item.product_title,
         variant_name: item.variant_name,
         sku: item.sku,
@@ -95,6 +96,7 @@ const UpdateOrder = ({ record }: Props) => {
             ? Number(values.warehouse_id)
             : undefined,
         product_id: Number(item.product_id),
+        unit_id: item.unit_id ? Number(item.unit_id) : undefined,
         product_title: item.product_title || prod?.title || 'Product',
         sku: item.sku || prod?.sku || 'SKU',
         unit_price: Number(item.unit_price),

@@ -1,4 +1,4 @@
-﻿import {
+import {
   ArrowLeftOutlined,
   DollarOutlined,
   EditOutlined,
@@ -149,13 +149,16 @@ const OrderDetailPage = () => {
         </Space>
 
         <Space wrap>
-          <Button
-            icon={<EditOutlined />}
-            disabled={!can_update}
-            onClick={() => navigate(`/invoices/edit/${order.id}`)}
-          >
-            Edit Invoice
-          </Button>
+          {can_update &&
+            order.status !== 'RETURNED' &&
+            order.status !== 'CANCELLED' && (
+              <Button
+                icon={<EditOutlined />}
+                onClick={() => navigate(`/invoices/edit/${order.id}`)}
+              >
+                Edit Invoice
+              </Button>
+            )}
 
           <Button
             type='primary'
@@ -238,7 +241,8 @@ const OrderDetailPage = () => {
               )}
             </p>
             <p>
-              <strong>Invoice Date:</strong> {dateAndTimeFormat(order.created_at)}
+              <strong>Invoice Date:</strong>{' '}
+              {dateAndTimeFormat(order.created_at)}
             </p>
           </Card>
         </Col>
@@ -426,9 +430,20 @@ const OrderDetailPage = () => {
               title: 'Quantity',
               dataIndex: 'quantity',
               key: 'quantity',
-              width: 100,
+              width: 140,
               align: 'center',
-              render: (qty: number) => <Tag color='geekblue'>{qty}</Tag>,
+              render: (qty: number, record) => (
+                <div>
+                  <Tag color='geekblue'>
+                    {Number(qty)} {record.unit_name || ''}
+                  </Tag>
+                  {Number(record.conversion_factor || 1) > 1 && record.base_quantity !== undefined && (
+                    <div style={{ fontSize: 11, color: '#64748b' }}>
+                      (= {Number(record.base_quantity)} Base)
+                    </div>
+                  )}
+                </div>
+              ),
             },
             {
               title: 'Total Amount',

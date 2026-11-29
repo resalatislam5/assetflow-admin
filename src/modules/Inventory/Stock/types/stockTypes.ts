@@ -1,3 +1,5 @@
+import type { IProductUnitMeta } from '../../../../common/utils/uomFormat';
+
 export type TransactionType =
   | 'PURCHASE_RECEIVED'
   | 'PURCHASE_RETURN'
@@ -33,6 +35,9 @@ export interface IStock {
   product_title?: string;
   product_slug?: string;
   product_sku?: string;
+  unit_name?: string;
+  unit_code?: string;
+  product_units?: IProductUnitMeta[];
   category_name?: string;
   brand_name?: string;
   variant_name?: string;
@@ -48,6 +53,7 @@ export interface IAdjustStockPayload {
   warehouse_id?: number | string;
   product_id?: number | string;
   variant_id?: number | string;
+  unit_id?: number | string;
   quantity_change: number;
   transaction_type: TransactionType;
   safety_stock?: number;

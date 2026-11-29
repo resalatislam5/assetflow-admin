@@ -19,7 +19,11 @@ import {
   FormInputText,
   FormInputTextArea,
 } from '../../../../common/Form/FormIInput';
-import { SelectAccount, SelectBranch, SelectOrder } from '../../../../common/SelectWithApi';
+import {
+  PaymentMethodWithAccount,
+  SelectBranch,
+  SelectOrder,
+} from '../../../../common/SelectWithApi';
 import type { IOrderSelect } from '../../../../common/SelectWithApi';
 import { sanitizeFormData } from '../../../../common/utils/sanitizeFormData';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
@@ -30,15 +34,6 @@ import type {
   MoneyReceiptPaymentType,
 } from '../types/moneyReceiptTypes';
 import dayjs from 'dayjs';
-
-const PAYMENT_TYPE_OPTIONS: { label: string; value: MoneyReceiptPaymentType }[] = [
-  { label: 'Cash', value: 'CASH' },
-  { label: 'Bank Transfer', value: 'BANK' },
-  { label: 'Mobile Banking (bKash/Nagad/Rocket)', value: 'MOBILE_BANKING' },
-  { label: 'Card Payment', value: 'CARD' },
-  { label: 'Cheque', value: 'CHEQUE' },
-  { label: 'Other', value: 'OTHER' },
-];
 
 const CHARGE_TYPE_OPTIONS = [
   { label: 'Fixed', value: 'FIXED' },
@@ -156,32 +151,15 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
             />
           )}
 
-          <FormInputSelect
-            name='payment_type'
-            label='Payment Method'
+          <PaymentMethodWithAccount
+            form={form}
+            methodName='payment_type'
+            methodLabel='Payment Method'
+            accountName='account_id'
+            accountLabel='Deposit Account'
             required
-            options={PAYMENT_TYPE_OPTIONS}
-            placeholder='Select payment method'
-            lg={8}
-          />
-
-          <SelectAccount
-            name='account_id'
-            label='Deposit Account'
-            required
-            accountType={
-              selectedPaymentType === 'CASH' ||
-              selectedPaymentType === 'BANK' ||
-              selectedPaymentType === 'MOBILE_BANKING'
-                ? selectedPaymentType
-                : undefined
-            }
-            placeholder={
-              selectedPaymentType
-                ? `Select ${selectedPaymentType} Account`
-                : 'Select account'
-            }
-            lg={8}
+            methodLg={8}
+            accountLg={8}
           />
 
           <FormInputNumber

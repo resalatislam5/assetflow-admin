@@ -1,6 +1,7 @@
-import { Card, Descriptions, Image, Spin, Tag } from 'antd';
+import { Card, Descriptions, Spin, Tag } from 'antd';
 import { useGetSingleSupplierPaymentQuery } from '../api/supplierPaymentEndpoints';
 import { dateAndTimeFormat } from '../../../../common/utils/helper.function';
+import { ImagePreview } from '../../../../common/components/Image';
 
 type Props = {
   id: string | number;
@@ -55,7 +56,14 @@ const ViewSupplierPayment = ({ id }: Props) => {
         <Descriptions.Item label='Payment Method'>
           <Tag color='purple'>{payment.payment_method || 'CASH'}</Tag>
         </Descriptions.Item>
-        <Descriptions.Item label='Disbursed Amount' span={2}>
+        {payment.purchase_number && (
+          <Descriptions.Item label='Purchase Invoice'>
+            <Tag color='blue' style={{ fontSize: 13, padding: '2px 8px' }}>
+              {payment.purchase_number}
+            </Tag>
+          </Descriptions.Item>
+        )}
+        <Descriptions.Item label='Disbursed Amount' span={payment.purchase_number ? 1 : 2}>
           <strong style={{ fontSize: 18, color: '#ff4d4f' }}>
             ৳ {Number(payment.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
           </strong>
@@ -68,11 +76,11 @@ const ViewSupplierPayment = ({ id }: Props) => {
         </Descriptions.Item>
         {payment.image && (
           <Descriptions.Item label='Receipt Attachment' span={2}>
-            <Image
+            <ImagePreview
               src={payment.image}
               alt='Payment Receipt'
-              width={160}
-              style={{ borderRadius: 6 }}
+              width={120}
+              height={120}
             />
           </Descriptions.Item>
         )}

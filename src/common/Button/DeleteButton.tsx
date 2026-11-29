@@ -5,6 +5,8 @@ interface Props extends ButtonProps {
   text?: string;
   icon?: string;
   can_delete?: boolean;
+  popconfirmTitle?: string;
+  popconfirmDescription?: string;
   onClick?: () => void;
 }
 const DeleteButton = ({
@@ -12,15 +14,17 @@ const DeleteButton = ({
   icon,
   onClick,
   can_delete = true,
+  popconfirmTitle,
+  popconfirmDescription,
   ...rest
 }: Props) => {
   return (
     <Tooltip title='Delete'>
       {can_delete && (
         <Popconfirm
-          title='Are you sure to delete this item?'
+          title={popconfirmTitle || 'Are you sure to delete this item?'}
+          description={popconfirmDescription}
           onConfirm={onClick}
-          // onCancel={cancel}
           okText='Yes'
           cancelText='No'
         >

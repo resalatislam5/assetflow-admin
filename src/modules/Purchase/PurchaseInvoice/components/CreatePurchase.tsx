@@ -42,6 +42,7 @@ const CreatePurchase = () => {
         return {
           product_id: it.product_id,
           variant_id: it.variant_id ? it.variant_id : undefined,
+          unit_id: it.unit_id ? Number(it.unit_id) : undefined,
           quantity: Number(it.quantity || 1),
           unit_cost: cost,
           purchase_price: cost,

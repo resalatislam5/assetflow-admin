@@ -2,6 +2,7 @@ import { CheckCircleOutlined } from '@ant-design/icons';
 import {
   Button,
   Card,
+  Checkbox,
   Col,
   Divider,
   Form,
@@ -11,11 +12,12 @@ import {
   Radio,
   Row,
   Space,
+  Tooltip,
   Typography,
   message,
 } from 'antd';
 import { useEffect, useState } from 'react';
-import { SelectAccount } from '../../../../common/SelectWithApi';
+import { SelectAccount, useGetAccountSelectQuery } from '../../../../common/SelectWithApi';
 import { useCreatePOSInvoiceMutation } from '../api/posTerminalEndpoints';
 import type { IPOSCartItem, IPOSCompletedOrder } from '../types/posTerminalTypes';
 
@@ -48,13 +50,22 @@ const POSPaymentModal = ({
 }: Props) => {
   const [form] = Form.useForm();
   const [tenderedAmount, setTenderedAmount] = useState<number>(grandTotal);
-  const [paymentMethod, setPaymentMethod] = useState<string>('CASH');
+  const [allowPartialPayment, setAllowPartialPayment] = useState<boolean>(false);
   const [createPOSInvoice, { isLoading }] = useCreatePOSInvoiceMutation();
+  const watchedPaymentMethod = Form.useWatch('payment_method', form) || 'CASH';
+  const { data: accountData } = useGetAccountSelectQuery();
+
+  const resolvedAccountType =
+    watchedPaymentMethod === 'CASH'
+      ? 'CASH'
+      : watchedPaymentMethod === 'BANK' || watchedPaymentMethod === 'CARD'
+        ? 'BANK'
+        : 'MOBILE_BANKING';
 
   useEffect(() => {
     if (open) {
       setTenderedAmount(grandTotal);
-      setPaymentMethod('CASH');
+      setAllowPartialPayment(false);
       form.setFieldsValue({
         tendered_amount: grandTotal,
         payment_method: 'CASH',
@@ -64,6 +75,24 @@ const POSPaymentModal = ({
     }
   }, [open, grandTotal, form]);
 
+  useEffect(() => {
+    if (!open || !accountData?.data?.length) return;
+    const filtered = accountData.data.filter(
+      (acc) => !acc.is_group && acc.account_type === resolvedAccountType,
+    );
+    const preferred =
+      watchedPaymentMethod === 'BKASH' || watchedPaymentMethod === 'NAGAD'
+        ? filtered.find((acc) =>
+            acc.name.toLowerCase().includes(watchedPaymentMethod.toLowerCase()),
+          ) || filtered[0]
+        : filtered[0];
+    form.setFieldValue('account_id', preferred ? preferred.id : undefined);
+  }, [open, watchedPaymentMethod, resolvedAccountType, accountData, form]);
+
+  const paidAmount = allowPartialPayment
+    ? Math.min(Number(tenderedAmount || 0), grandTotal)
+    : grandTotal;
+  const dueAmount = Math.max(0, grandTotal - paidAmount);
   const changeAmount = Math.max(0, Number(tenderedAmount || 0) - grandTotal);
 
   const handleQuickAmount = (amount: number) => {
@@ -83,10 +112,14 @@ const POSPaymentModal = ({
     }
 
     const payloadTendered = Number(values.tendered_amount ?? grandTotal);
-    if (payloadTendered < grandTotal && values.payment_method === 'CASH') {
+    if (!allowPartialPayment && payloadTendered < grandTotal && values.payment_method === 'CASH') {
       message.error('Tendered cash cannot be less than total payable amount');
       return;
     }
+
+    const resolvedPaid = allowPartialPayment
+      ? Math.min(payloadTendered, grandTotal)
+      : grandTotal;
 
     try {
       const paymentType =
@@ -108,11 +141,12 @@ const POSPaymentModal = ({
         discount_amount: discountAmount,
         tax_amount: taxAmount,
         tendered_amount: payloadTendered,
-        paid_amount: grandTotal,
+        paid_amount: resolvedPaid,
         customer_notes: values.customer_notes,
         items: cartItems.map((item) => ({
           product_id: item.product_id,
           variant_id: item.variant_id,
+          unit_id: item.unit_id,
           product_title: item.product_title,
           variant_name: item.variant_name,
           sku: item.sku,
@@ -137,7 +171,7 @@ const POSPaymentModal = ({
       open={open}
       onCancel={onClose}
       footer={null}
-      width={680}
+      width={700}
       centered
       title='Payment & Checkout'
       destroyOnClose
@@ -177,8 +211,9 @@ const POSPaymentModal = ({
             >
               <Radio.Group
                 buttonStyle='solid'
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
+                onChange={() => {
+                  form.setFieldValue('account_id', undefined);
+                }}
                 style={{ width: '100%', display: 'flex' }}
               >
                 <Radio.Button value='CASH' style={{ flex: 1, textAlign: 'center' }}>
@@ -199,9 +234,27 @@ const POSPaymentModal = ({
               </Radio.Group>
             </Form.Item>
 
+            <div style={{ marginBottom: 12 }}>
+              <Tooltip
+                title={
+                  !customerId
+                    ? 'Select a registered customer to enable partial/due payment'
+                    : undefined
+                }
+              >
+                <Checkbox
+                  checked={allowPartialPayment}
+                  disabled={!customerId}
+                  onChange={(e) => setAllowPartialPayment(e.target.checked)}
+                >
+                  Allow Partial / Due Payment
+                </Checkbox>
+              </Tooltip>
+            </div>
+
             <Form.Item
               name='tendered_amount'
-              label='Tendered Cash (Amount Received)'
+              label='Tendered Amount (Amount Received)'
               rules={[{ required: true, message: 'Please enter received amount' }]}
             >
               <InputNumber
@@ -237,8 +290,13 @@ const POSPaymentModal = ({
             <SelectAccount
               name='account_id'
               label='Deposit Account'
-              placeholder='Select account (Defaults to Cash In Hand)'
+              accountType={resolvedAccountType}
+              placeholder='Select deposit account'
               allowClear
+              xs={24}
+              sm={24}
+              md={24}
+              lg={24}
             />
 
             <Form.Item name='customer_notes' label='Notes / Reference'>
@@ -290,6 +348,12 @@ const POSPaymentModal = ({
                   <span style={{ color: '#666' }}>Tendered:</span>
                   <strong>৳{Number(tenderedAmount || 0).toLocaleString()}</strong>
                 </div>
+                {dueAmount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, color: '#cf1322' }}>
+                    <span>Due Amount:</span>
+                    <strong>৳{dueAmount.toFixed(2)}</strong>
+                  </div>
+                )}
 
                 <Card
                   size='small'

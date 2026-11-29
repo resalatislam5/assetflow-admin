@@ -1,7 +1,11 @@
 import { api } from '../../../../app/api/api';
 import { CREATE_TAG } from '../../../../app/utils/CreateTags';
 import type { Response } from '../../../../common/types/common.type';
-import type { IProductList, IProductQuery } from '../../../Catalog/Product/types/productTypes';
+import type {
+  IProductList,
+  IProductQuery,
+  IViewProduct,
+} from '../../../Catalog/Product/types/productTypes';
 import type { ICreatePOSInvoicePayload, IPOSCompletedOrder } from '../types/posTerminalTypes';
 
 const posTerminalEndpoints = api.injectEndpoints({
@@ -11,8 +15,15 @@ const posTerminalEndpoints = api.injectEndpoints({
         url: '/admin/products',
         params: {
           ...query,
-          limit: query.limit || 50,
+          limit: query.limit || 100,
         },
+      }),
+      providesTags: () => [CREATE_TAG('PRODUCT')],
+    }),
+
+    getPOSProductDetails: build.query<Response<IViewProduct>, number | string>({
+      query: (id) => ({
+        url: `/admin/products/${id}`,
       }),
       providesTags: () => [CREATE_TAG('PRODUCT')],
     }),
@@ -39,6 +50,8 @@ const posTerminalEndpoints = api.injectEndpoints({
 
 export const {
   useGetPOSProductListQuery,
+  useLazyGetPOSProductListQuery,
+  useLazyGetPOSProductDetailsQuery,
   useCreatePOSInvoiceMutation,
 } = posTerminalEndpoints;
 

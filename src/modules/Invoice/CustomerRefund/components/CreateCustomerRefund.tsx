@@ -23,7 +23,7 @@ import {
   FormInputTextArea,
 } from '../../../../common/Form/FormIInput';
 import {
-  SelectAccount,
+  PaymentMethodWithAccount,
   SelectBranch,
   SelectCustomer,
   SelectOrder,
@@ -41,18 +41,6 @@ import type {
 import dayjs from 'dayjs';
 
 const { Text } = Typography;
-
-const PAYMENT_TYPE_OPTIONS: {
-  label: string;
-  value: CustomerRefundPaymentType;
-}[] = [
-  { label: 'Cash', value: 'CASH' },
-  { label: 'Bank Transfer', value: 'BANK' },
-  { label: 'Mobile Banking (bKash/Nagad/Rocket)', value: 'MOBILE_BANKING' },
-  { label: 'Card Payment', value: 'CARD' },
-  { label: 'Cheque', value: 'CHEQUE' },
-  { label: 'Other', value: 'OTHER' },
-];
 
 const REFUND_REASON_OPTIONS: { label: string; value: CustomerRefundReason }[] =
   [
@@ -259,28 +247,15 @@ const CreateCustomerRefund = ({
             </Col>
           )}
 
-          <FormInputSelect
-            name='payment_type'
-            label='Payment Method'
+          <PaymentMethodWithAccount
+            form={form}
+            methodName='payment_type'
+            methodLabel='Payment Method'
+            accountName='account_id'
+            accountLabel='Refund From (Account)'
             required
-            options={PAYMENT_TYPE_OPTIONS}
-            placeholder='Select payment method'
-            lg={8}
-          />
-
-          <SelectAccount
-            name='account_id'
-            label='Refund From (Account)'
-            required
-            accountType={
-              selectedPaymentType === 'CASH' ||
-              selectedPaymentType === 'BANK' ||
-              selectedPaymentType === 'MOBILE_BANKING'
-                ? selectedPaymentType
-                : undefined
-            }
-            placeholder='Select Account'
-            lg={8}
+            methodLg={8}
+            accountLg={8}
           />
 
           <FormInputSelect

@@ -1,4 +1,4 @@
-﻿import {
+import {
   Alert,
   Card,
   Col,
@@ -17,13 +17,12 @@ import { useEffect, useMemo } from 'react';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import { closeModal } from '../../../../app/features/modalSlice';
 import FromSubmit from '../../../../common/Button/FromSubmit';
-import { SelectAccount } from '../../../../common/SelectWithApi/Select';
+import { PaymentMethodWithAccount } from '../../../../common/SelectWithApi';
 import { useUpdatePaymentStatusMutation } from '../api/invoiceEndpoints';
 import type {
   IOrder,
   IUpdatePaymentStatus,
   OrderChargeType,
-  OrderPaymentType,
 } from '../types/invoiceTypes';
 import dayjs from 'dayjs';
 
@@ -32,15 +31,6 @@ const { Text } = Typography;
 type Props = {
   record: IOrder;
 };
-
-const PAYMENT_TYPE_OPTIONS: { label: string; value: OrderPaymentType }[] = [
-  { label: 'Cash', value: 'CASH' },
-  { label: 'Bank Transfer', value: 'BANK' },
-  { label: 'Mobile Banking (bKash/Nagad/Rocket)', value: 'MOBILE_BANKING' },
-  { label: 'Card Payment', value: 'CARD' },
-  { label: 'Cheque', value: 'CHEQUE' },
-  { label: 'Other', value: 'OTHER' },
-];
 
 const UpdatePaymentStatusModal = ({ record }: Props) => {
   const [form] = Form.useForm<IUpdatePaymentStatus>();
@@ -149,44 +139,16 @@ const UpdatePaymentStatusModal = ({ record }: Props) => {
         }}
       >
         <Row gutter={[12, 0]}>
-          <Col xs={24} lg={12}>
-            <Form.Item
-              name='payment_type'
-              label='Payment Type'
-              rules={[{ required: true, message: 'Select payment type' }]}
-            >
-              <Select
-                placeholder='Select payment type'
-                options={PAYMENT_TYPE_OPTIONS}
-              />
-            </Form.Item>
-          </Col>
-
-          <Col xs={24} lg={12}>
-            <Form.Item
-              name='account_id'
-              label='Account'
-              rules={[{ required: true, message: 'Please select account' }]}
-            >
-              <SelectAccount
-                standalone
-                accountType={
-                  selectedPaymentType === 'CASH' ||
-                  selectedPaymentType === 'BANK' ||
-                  selectedPaymentType === 'MOBILE_BANKING'
-                    ? selectedPaymentType
-                    : undefined
-                }
-                disabled={!selectedPaymentType}
-                placeholder={
-                  selectedPaymentType
-                    ? `Select ${selectedPaymentType.replace('_', ' ').toLowerCase()} account`
-                    : 'Select payment type first'
-                }
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-          </Col>
+          <PaymentMethodWithAccount
+            form={form}
+            methodName='payment_type'
+            methodLabel='Payment Type'
+            accountName='account_id'
+            accountLabel='Account'
+            required
+            methodLg={12}
+            accountLg={12}
+          />
 
           <Col xs={24} lg={12}>
             <Form.Item

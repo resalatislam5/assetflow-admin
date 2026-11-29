@@ -1,4 +1,4 @@
-import { Popconfirm, Select, Space, Tag, Typography, theme } from 'antd';
+import { Select, Space, Tag, Typography, theme } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useMemo } from 'react';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
@@ -242,18 +242,12 @@ const CustomerRefundList = () => {
                 )
               }
             />
-            {can_delete && (
-              <Popconfirm
-                title='Void Customer Refund'
-                description='Are you sure you want to void this customer refund?'
-                onConfirm={() => handleDelete(record.id)}
-                okText='Yes, Void'
-                cancelText='No'
-                okButtonProps={{ danger: true }}
-              >
-                <DeleteButton />
-              </Popconfirm>
-            )}
+            <DeleteButton
+              can_delete={can_delete}
+              popconfirmTitle='Void Customer Refund'
+              popconfirmDescription='Are you sure you want to void this customer refund?'
+              onClick={() => handleDelete(record.id)}
+            />
           </Space>
         ),
       },

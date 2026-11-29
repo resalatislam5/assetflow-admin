@@ -1,4 +1,4 @@
-import { Popconfirm, Select, Space, Tag } from 'antd';
+import { Select, Space, Tag } from 'antd';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import { openModal } from '../../../../app/features/modalSlice';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
@@ -180,11 +180,22 @@ const SupplierPaymentList = () => {
             ),
           },
           {
-            dataIndex: 'reference',
-            key: 'reference',
-            title: 'Reference',
+            key: 'invoice_reference',
+            title: 'Invoice / Ref',
             width: 140,
-            render: (text) => text || '-',
+            render: (_text, record) => (
+              <Space direction='vertical' size={0}>
+                {record.purchase_number && (
+                  <Tag color='blue'>{record.purchase_number}</Tag>
+                )}
+                {record.reference && record.reference !== record.purchase_number && (
+                  <span style={{ fontSize: 12, color: '#888' }}>
+                    {record.reference}
+                  </span>
+                )}
+                {!record.purchase_number && !record.reference && '-'}
+              </Space>
+            ),
           },
           {
             title: 'Action',
@@ -205,17 +216,13 @@ const SupplierPaymentList = () => {
                     )
                   }
                 />
-                {can_delete && (
-                  <Popconfirm
-                    title='Delete Payment'
-                    description='Are you sure you want to delete this payment voucher?'
-                    onConfirm={() => deletePayment(record.id)}
-                    okText='Yes'
-                    cancelText='No'
-                  >
-                    <DeleteButton loading={isDeleting} />
-                  </Popconfirm>
-                )}
+                <DeleteButton
+                  can_delete={can_delete}
+                  loading={isDeleting}
+                  popconfirmTitle='Delete Payment'
+                  popconfirmDescription='Are you sure you want to delete this payment voucher?'
+                  onClick={() => deletePayment(record.id)}
+                />
               </Space>
             ),
           },

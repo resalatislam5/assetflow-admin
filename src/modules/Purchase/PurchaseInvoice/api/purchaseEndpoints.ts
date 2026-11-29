@@ -5,6 +5,7 @@ import type {
   ICreatePurchase,
   IPurchaseList,
   IPurchaseQuery,
+  IUpdatePurchase,
   IViewPurchase,
 } from '../types/purchaseTypes';
 
@@ -35,11 +36,13 @@ const purchaseEndpoints = api.injectEndpoints({
         CREATE_TAG('ACCOUNT'),
         CREATE_TAG('SUPPLIER'),
         CREATE_TAG('PRODUCT'),
+        CREATE_TAG('SUPPLIER_PAYMENT'),
+        CREATE_TAG('SUPPLIER_LEDGER'),
       ],
     }),
     updatePurchase: build.mutation<
       Response<{ id: number }>,
-      { body: ICreatePurchase; id: string | number }
+      { body: IUpdatePurchase; id: string | number }
     >({
       query: ({ body, id }) => ({
         url: `/admin/purchases/${id}`,
@@ -51,6 +54,27 @@ const purchaseEndpoints = api.injectEndpoints({
         CREATE_TAG('STOCK'),
         CREATE_TAG('ACCOUNT'),
         CREATE_TAG('SUPPLIER'),
+        CREATE_TAG('PRODUCT'),
+        CREATE_TAG('SUPPLIER_PAYMENT'),
+        CREATE_TAG('SUPPLIER_LEDGER'),
+      ],
+    }),
+    updatePurchaseStatus: build.mutation<
+      Response<{ id: number; status: string }>,
+      { id: string | number; status: string; warehouse_id?: number | string }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/admin/purchases/${id}/status`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: () => [
+        CREATE_TAG('PURCHASE'),
+        CREATE_TAG('STOCK'),
+        CREATE_TAG('ACCOUNT'),
+        CREATE_TAG('SUPPLIER'),
+        CREATE_TAG('SUPPLIER_PAYMENT'),
+        CREATE_TAG('SUPPLIER_LEDGER'),
         CREATE_TAG('PRODUCT'),
       ],
     }),
@@ -64,6 +88,9 @@ const purchaseEndpoints = api.injectEndpoints({
         CREATE_TAG('STOCK'),
         CREATE_TAG('ACCOUNT'),
         CREATE_TAG('SUPPLIER'),
+        CREATE_TAG('PRODUCT'),
+        CREATE_TAG('SUPPLIER_PAYMENT'),
+        CREATE_TAG('SUPPLIER_LEDGER'),
       ],
     }),
   }),
@@ -74,5 +101,6 @@ export const {
   useGetSinglePurchaseQuery,
   useCreatePurchaseMutation,
   useUpdatePurchaseMutation,
+  useUpdatePurchaseStatusMutation,
   useDeletePurchaseMutation,
 } = purchaseEndpoints;

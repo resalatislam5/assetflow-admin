@@ -30,6 +30,10 @@ import {
   SelectWarehouse,
 } from '../../../../common/SelectWithApi';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
+import {
+  buildProductUnitOptions,
+  resolveTierPrice,
+} from '../../../../common/utils/uomFormat';
 import { useGetProductSelectQuery } from '../../../../common/SelectWithApi/SelectEndpoints';
 import { useGetSingleCustomerQuery } from '../../../Customer/api/customerEndpoints';
 
@@ -99,13 +103,27 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
     if (selected) {
       const currentItems = form.getFieldValue('items') || [];
       const updated = [...currentItems];
+      const unitOptions = buildProductUnitOptions(selected);
+      const defaultSaleUnit =
+        unitOptions.find((u) => u.is_default_sale) || unitOptions[0];
+      const qty = Number(updated[index]?.quantity || 1);
+      const tierPrice = resolveTierPrice(
+        selected.price_tiers,
+        defaultSaleUnit?.unit_id,
+        qty,
+      );
       updated[index] = {
         ...updated[index],
         product_id: selected.id,
         product_title: selected.title,
         sku: selected.sku,
-        unit_price: Number(selected.base_price || 0),
-        quantity: updated[index]?.quantity || 1,
+        unit_id: defaultSaleUnit ? defaultSaleUnit.unit_id : undefined,
+        unit_price:
+          tierPrice ??
+          (defaultSaleUnit
+            ? defaultSaleUnit.selling_price
+            : Number(selected.base_price || 0)),
+        quantity: qty,
         variant_id: undefined,
         variant_name: '',
       };
@@ -125,6 +143,20 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
     const selectedVariant = selectedProduct?.variants?.find(
       (v) => String(v.id) === String(variantId),
     );
+    const unitOptions = selectedProduct
+      ? buildProductUnitOptions(selectedProduct, selectedVariant)
+      : [];
+    const matchedUnit =
+      unitOptions.find((u) => Number(u.unit_id) === Number(item.unit_id)) ||
+      unitOptions.find((u) => u.is_default_sale) ||
+      unitOptions[0];
+    const qty = Number(item.quantity || 1);
+    const tierPrice = resolveTierPrice(
+      selectedProduct?.price_tiers,
+      matchedUnit?.unit_id,
+      qty,
+      selectedVariant ? Number(selectedVariant.id) : undefined,
+    );
 
     const updated = [...currentItems];
     if (selectedVariant) {
@@ -133,10 +165,14 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
         variant_id: selectedVariant.id,
         variant_name: selectedVariant.variant_name,
         sku: selectedVariant.sku,
+        unit_id: matchedUnit ? matchedUnit.unit_id : undefined,
         unit_price:
-          selectedVariant.price !== undefined
-            ? Number(selectedVariant.price)
-            : updated[index]?.unit_price || 0,
+          tierPrice ??
+          (matchedUnit
+            ? matchedUnit.selling_price
+            : selectedVariant.price !== undefined
+              ? Number(selectedVariant.price)
+              : updated[index]?.unit_price || 0),
       };
     } else {
       updated[index] = {
@@ -144,12 +180,77 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
         variant_id: undefined,
         variant_name: '',
         sku: selectedProduct?.sku || updated[index]?.sku || '',
+        unit_id: matchedUnit ? matchedUnit.unit_id : undefined,
         unit_price:
-          selectedProduct?.base_price !== undefined
-            ? Number(selectedProduct.base_price)
-            : updated[index]?.unit_price || 0,
+          tierPrice ??
+          (matchedUnit
+            ? matchedUnit.selling_price
+            : selectedProduct?.base_price !== undefined
+              ? Number(selectedProduct.base_price)
+              : updated[index]?.unit_price || 0),
       };
     }
+    form.setFieldsValue({ items: updated });
+  };
+
+  const handleUnitSelect = (index: number, unitId: number | string) => {
+    const currentItems = form.getFieldValue('items') || [];
+    const item = currentItems[index];
+    if (!item) return;
+    const selectedProduct = products.find((p) => String(p.id) === String(item.product_id));
+    if (!selectedProduct) return;
+    const selectedVariant = selectedProduct.variants?.find(
+      (v) => String(v.id) === String(item.variant_id),
+    );
+    const unitOptions = buildProductUnitOptions(selectedProduct, selectedVariant);
+    const matchedUnit = unitOptions.find((u) => Number(u.unit_id) === Number(unitId));
+    if (!matchedUnit) return;
+
+    const rawQty = Number(item.quantity || 1);
+    const nextQty = matchedUnit.allow_decimal ? rawQty : Math.max(1, Math.round(rawQty));
+    const tierPrice = resolveTierPrice(
+      selectedProduct.price_tiers,
+      matchedUnit.unit_id,
+      nextQty,
+      selectedVariant ? Number(selectedVariant.id) : undefined,
+    );
+
+    const updated = [...currentItems];
+    updated[index] = {
+      ...updated[index],
+      unit_id: matchedUnit.unit_id,
+      quantity: nextQty,
+      unit_price: tierPrice ?? matchedUnit.selling_price,
+    };
+    form.setFieldsValue({ items: updated });
+  };
+
+  const handleQuantityChange = (index: number, nextQty: number) => {
+    const currentItems = form.getFieldValue('items') || [];
+    const item = currentItems[index];
+    if (!item) return;
+    const selectedProduct = products.find((p) => String(p.id) === String(item.product_id));
+    if (!selectedProduct) return;
+    const selectedVariant = selectedProduct.variants?.find(
+      (v) => String(v.id) === String(item.variant_id),
+    );
+    const unitOptions = buildProductUnitOptions(selectedProduct, selectedVariant);
+    const matchedUnit =
+      unitOptions.find((u) => Number(u.unit_id) === Number(item.unit_id)) ||
+      unitOptions[0];
+    if (!matchedUnit) return;
+
+    const tierPrice = resolveTierPrice(
+      selectedProduct.price_tiers,
+      matchedUnit.unit_id,
+      nextQty,
+      selectedVariant ? Number(selectedVariant.id) : undefined,
+    );
+    const updated = [...currentItems];
+    updated[index] = {
+      ...updated[index],
+      unit_price: tierPrice ?? matchedUnit.selling_price,
+    };
     form.setFieldsValue({ items: updated });
   };
 
@@ -337,6 +438,21 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
                 );
                 const productVariants = currentProduct?.variants || [];
                 const hasProductVariants = productVariants.length > 0;
+                const currentVariant = productVariants.find(
+                  (v) => String(v.id) === String(watchedItems[index]?.variant_id),
+                );
+                const unitOptions = currentProduct
+                  ? buildProductUnitOptions(currentProduct, currentVariant)
+                  : [];
+                const activeUnit =
+                  unitOptions.find(
+                    (u) => Number(u.unit_id) === Number(watchedItems[index]?.unit_id),
+                  ) || unitOptions[0];
+                const allowDecimal = Boolean(activeUnit?.allow_decimal);
+                const baseUnitCode =
+                  unitOptions.find((u) => u.is_base)?.unit_code ||
+                  currentProduct?.unit ||
+                  'BASE';
                 const itemQty = Number(watchedItems[index]?.quantity || 1);
                 const itemPrice = Number(watchedItems[index]?.unit_price || 0);
                 const itemTotal = itemQty * itemPrice;
@@ -353,7 +469,7 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
                     }}
                   >
                     <Row gutter={[12, 8]} align='middle'>
-                      <Col xs={24} sm={hasProductVariants ? 7 : 9}>
+                      <Col xs={24} sm={hasProductVariants ? 6 : 8}>
                         <Form.Item
                           {...restField}
                           name={[name, 'product_id']}
@@ -403,7 +519,29 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
                         </Col>
                       )}
 
-                      <Col xs={12} sm={hasProductVariants ? 4 : 5}>
+                      <Col xs={12} sm={3}>
+                        <Form.Item
+                          {...restField}
+                          name={[name, 'unit_id']}
+                          label='Unit'
+                          style={{ marginBottom: 0 }}
+                        >
+                          <Select
+                            placeholder='Unit'
+                            disabled={unitOptions.length === 0}
+                            options={unitOptions.map((u) => ({
+                              label:
+                                u.conversion_factor > 1
+                                  ? `${u.unit_name} (${u.conversion_factor} ${baseUnitCode})`
+                                  : `${u.unit_name} (${u.unit_code})`,
+                              value: u.unit_id,
+                            }))}
+                            onChange={(val) => handleUnitSelect(index, val)}
+                          />
+                        </Form.Item>
+                      </Col>
+
+                      <Col xs={12} sm={hasProductVariants ? 3 : 4}>
                         <Form.Item
                           {...restField}
                           name={[name, 'unit_price']}
@@ -428,9 +566,15 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
                           style={{ marginBottom: 0 }}
                         >
                           <InputNumber
-                            min={1}
+                            min={allowDecimal ? 0.001 : 1}
+                            precision={allowDecimal ? 3 : 0}
                             placeholder='Qty'
                             style={{ width: '100%' }}
+                            onChange={(val) => {
+                              if (val !== null && val !== undefined) {
+                                handleQuantityChange(index, Number(val));
+                              }
+                            }}
                           />
                         </Form.Item>
                       </Col>

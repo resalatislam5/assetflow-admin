@@ -12,7 +12,45 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
   if (!order) return null;
 
   const handlePrint = () => {
-    window.print();
+    const receiptEl = document.getElementById('thermal-receipt');
+    if (!receiptEl) {
+      window.print();
+      return;
+    }
+
+    const printWindow = window.open('', '_blank', 'width=380,height=650');
+    if (!printWindow) {
+      window.print();
+      return;
+    }
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Receipt ${order.invoice_number || order.order_number || ''}</title>
+          <style>
+            @page { size: 80mm auto; margin: 4mm; }
+            body {
+              font-family: monospace;
+              font-size: 12px;
+              color: #000;
+              margin: 0;
+              padding: 4px;
+              width: 72mm;
+            }
+            table { width: 100%; border-collapse: collapse; font-size: 11px; }
+            th, td { padding: 3px 0; }
+            hr { border: none; border-top: 1px dashed #999; margin: 6px 0; }
+          </style>
+        </head>
+        <body>${receiptEl.innerHTML}</body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+    printWindow.close();
   };
 
   return (
@@ -107,7 +145,7 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
                   )}
                 </td>
                 <td style={{ textAlign: 'center', paddingTop: 4, paddingBottom: 4 }}>
-                  {item.quantity}
+                  {Number(item.quantity)} {item.unit_name || ''}
                 </td>
                 <td style={{ textAlign: 'right', paddingTop: 4, paddingBottom: 4 }}>
                   ৳{Number(item.unit_price).toFixed(2)}
@@ -154,6 +192,12 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
           <span>Paid:</span>
           <span>৳{Number(order.paid_amount || 0).toFixed(2)}</span>
         </div>
+        {Number(order.due_amount || 0) > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 'bold', color: '#cf1322' }}>
+            <span>Due:</span>
+            <span>৳{Number(order.due_amount).toFixed(2)}</span>
+          </div>
+        )}
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 'bold', color: '#389e0d' }}>
           <span>Change Returned:</span>
           <span>৳{Number(order.change_amount || 0).toFixed(2)}</span>

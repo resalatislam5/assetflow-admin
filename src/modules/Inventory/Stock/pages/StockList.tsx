@@ -27,6 +27,7 @@ import { useQueryParams } from '../../../../common/hooks/useQueryParams';
 import AntTable from '../../../../common/Table/AntTable';
 import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import { SelectBranch, SelectWarehouse } from '../../../../common/SelectWithApi';
+import { formatStockBreakdown } from '../../../../common/utils/uomFormat';
 import {
   useGetInventorySummaryQuery,
   useGetStockListQuery,
@@ -283,14 +284,31 @@ const StockList = () => {
             title: 'On Hand',
             dataIndex: 'quantity_on_hand',
             key: 'quantity_on_hand',
-            width: 100,
+            width: 180,
             align: 'center',
             render: (val: number, record) => {
               const count = Number(val || 0);
               let color = '#52c41a';
               if (count <= 0) color = '#ff4d4f';
               else if (count <= record.safety_stock) color = '#faad14';
-              return <span style={{ fontWeight: 700, color, fontSize: 14 }}>{count}</span>;
+              const formatted = formatStockBreakdown(
+                count,
+                record.unit_code,
+                record.product_units,
+                record.variant_id,
+              );
+              return (
+                <div>
+                  <span style={{ fontWeight: 700, color, fontSize: 13 }}>
+                    {formatted.breakdownText}
+                  </span>
+                  {formatted.hasPacks && (
+                    <div style={{ fontSize: 11, color: '#64748b' }}>
+                      ({formatted.baseText})
+                    </div>
+                  )}
+                </div>
+              );
             },
           },
           {
@@ -300,18 +318,35 @@ const StockList = () => {
             width: 95,
             align: 'center',
             render: (val: number) => (
-              <span style={{ color: '#fa8c16', fontWeight: 600 }}>{val ?? 0}</span>
+              <span style={{ color: '#fa8c16', fontWeight: 600 }}>{Number(val ?? 0)}</span>
             ),
           },
           {
             title: 'Available',
             dataIndex: 'available_quantity',
             key: 'available_quantity',
-            width: 100,
+            width: 180,
             align: 'center',
-            render: (val: number) => (
-              <span style={{ color: '#0958d9', fontWeight: 600 }}>{val ?? 0}</span>
-            ),
+            render: (val: number, record) => {
+              const formatted = formatStockBreakdown(
+                Number(val ?? 0),
+                record.unit_code,
+                record.product_units,
+                record.variant_id,
+              );
+              return (
+                <div>
+                  <span style={{ color: '#0958d9', fontWeight: 600 }}>
+                    {formatted.breakdownText}
+                  </span>
+                  {formatted.hasPacks && (
+                    <div style={{ fontSize: 11, color: '#64748b' }}>
+                      ({formatted.baseText})
+                    </div>
+                  )}
+                </div>
+              );
+            },
           },
           {
             title: 'Safety Stock',

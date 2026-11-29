@@ -3,6 +3,7 @@ import type { UploadFile } from 'antd/es/upload';
 export interface ICreateBrand {
   name: string;
   logo?: string | UploadFile[];
+  remove_logo?: boolean;
   website?: string;
   description?: string;
   status?: 'ACTIVE' | 'INACTIVE';
@@ -21,7 +22,7 @@ export interface IBrandList {
   updated_at?: string;
 }
 
-export interface IViewBrand extends IBrandList {}
+export type IViewBrand = IBrandList;
 
 export type IBrandQuery = Partial<{
   limit: number;

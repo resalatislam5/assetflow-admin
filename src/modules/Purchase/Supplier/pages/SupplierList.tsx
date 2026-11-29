@@ -1,4 +1,6 @@
-import { Popconfirm, Space } from 'antd';
+import { BookOutlined } from '@ant-design/icons';
+import { Button, Select, Space, Tooltip } from 'antd';
+import { useNavigate } from 'react-router';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import { openModal } from '../../../../app/features/modalSlice';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
@@ -22,7 +24,8 @@ import ViewSupplier from '../components/ViewSupplier';
 const SupplierList = () => {
   const { can_create, can_delete, can_update } = useCheckPermission('SUPPLIER');
   const dispatch = useAppDispatch();
-  const { query } = useQueryParams();
+  const navigate = useNavigate();
+  const { query, setQuery } = useQueryParams();
   const { data, isLoading, isFetching } = useGetSupplierListQuery(query);
   const [deleteSupplier, { isLoading: isDeleting }] =
     useDeleteSupplierMutation();
@@ -41,6 +44,21 @@ const SupplierList = () => {
       }
       title='Supplier List'
       options={{ showButton: can_create }}
+      additionalFilter={
+        <Space wrap>
+          <Select
+            placeholder='Status'
+            allowClear
+            value={query.status}
+            onChange={(val) => setQuery({ status: val, page: 1 })}
+            style={{ width: 140 }}
+            options={[
+              { label: 'Active', value: 'ACTIVE' },
+              { label: 'Inactive', value: 'INACTIVE' },
+            ]}
+          />
+        </Space>
+      }
     >
       <AntTable<ISupplierList>
         dataSource={data?.data}
@@ -124,10 +142,21 @@ const SupplierList = () => {
           {
             title: 'Action',
             key: 'action',
-            width: 150,
+            width: 180,
             align: 'center',
             render: (_text, record) => (
               <Space size='small'>
+                <Tooltip title='View Supplier Ledger'>
+                  <Button
+                    size='small'
+                    icon={<BookOutlined />}
+                    onClick={() =>
+                      navigate(
+                        `/report/supplier-ledger?supplier_id=${record.id}`,
+                      )
+                    }
+                  />
+                </Tooltip>
                 <ViewButton
                   onClick={() =>
                     dispatch(
@@ -140,31 +169,26 @@ const SupplierList = () => {
                     )
                   }
                 />
-                {can_update && (
-                  <EditButton
-                    onClick={() =>
-                      dispatch(
-                        openModal({
-                          title: 'Update Supplier',
-                          content: <UpdateSupplier id={record.id} />,
-                          open: true,
-                          width: 700,
-                        }),
-                      )
-                    }
-                  />
-                )}
-                {can_delete && (
-                  <Popconfirm
-                    title='Delete Supplier'
-                    description='Are you sure you want to delete this supplier?'
-                    onConfirm={() => deleteSupplier(record.id)}
-                    okText='Yes'
-                    cancelText='No'
-                  >
-                    <DeleteButton loading={isDeleting} />
-                  </Popconfirm>
-                )}
+                <EditButton
+                  can_update={can_update}
+                  onClick={() =>
+                    dispatch(
+                      openModal({
+                        title: 'Update Supplier',
+                        content: <UpdateSupplier id={record.id} />,
+                        open: true,
+                        width: 700,
+                      }),
+                    )
+                  }
+                />
+                <DeleteButton
+                  can_delete={can_delete}
+                  loading={isDeleting}
+                  popconfirmTitle='Delete Supplier'
+                  popconfirmDescription='Are you sure you want to delete this supplier?'
+                  onClick={() => deleteSupplier(record.id)}
+                />
               </Space>
             ),
           },

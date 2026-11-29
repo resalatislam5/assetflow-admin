@@ -1,4 +1,4 @@
-import { Card, Descriptions, Spin, Tag } from 'antd';
+import { Card, Descriptions, Space, Spin, Tag } from 'antd';
 import { useGetSingleCategoryQuery } from '../api/categoryEndpoints';
 import { dateAndTimeFormat } from '../../../../common/utils/helper.function';
 import { CustomImage } from '../../../../common/components/Image';
@@ -58,6 +58,19 @@ const ViewCategory = ({ id }: Props) => {
         </Descriptions.Item>
         <Descriptions.Item label='Created At' span={2}>
           {category.created_at ? dateAndTimeFormat(category.created_at) : 'N/A'}
+        </Descriptions.Item>
+        <Descriptions.Item label='Default Variant Attributes' span={2}>
+          {category.attributes?.length ? (
+            <Space wrap size={4}>
+              {category.attributes.map((attr) => (
+                <Tag key={attr.id} color='purple'>
+                  {attr.name} ({attr.type})
+                </Tag>
+              ))}
+            </Space>
+          ) : (
+            'None'
+          )}
         </Descriptions.Item>
         <Descriptions.Item label='Description' span={2}>
           {category.description || 'No description provided'}

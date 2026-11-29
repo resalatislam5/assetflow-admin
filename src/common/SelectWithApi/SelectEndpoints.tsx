@@ -3,12 +3,15 @@ import { CREATE_TAG } from '../../app/utils/CreateTags';
 import type { Response } from '../types/common.type';
 import type {
   IAccountSelect,
+  IAttributeSelect,
   IBrandSelect,
   ICategorySelect,
+  ICategoryTreeNode,
   ICustomerSelect,
   IProductSelect,
   IRoleSelect,
   IStoreProductSelect,
+  IUnitSelect,
   IUserSelect,
   IWarehouseSelect,
   IBranchSelect,
@@ -45,6 +48,24 @@ const selectEndpoints = api.injectEndpoints({
         url: '/admin/categories/select',
       }),
       providesTags: () => [CREATE_TAG('CATEGORY')],
+    }),
+    getCategoryTreeSelect: build.query<Response<ICategoryTreeNode[]>, void>({
+      query: () => ({
+        url: '/admin/categories/tree',
+      }),
+      providesTags: () => [CREATE_TAG('CATEGORY')],
+    }),
+    getUnitSelect: build.query<Response<IUnitSelect[]>, void>({
+      query: () => ({
+        url: '/admin/units/select',
+      }),
+      providesTags: () => [CREATE_TAG('UNIT')],
+    }),
+    getAttributeSelect: build.query<Response<IAttributeSelect[]>, void>({
+      query: () => ({
+        url: '/admin/attributes/select',
+      }),
+      providesTags: () => [CREATE_TAG('ATTRIBUTE')],
     }),
     getBrandSelect: build.query<Response<IBrandSelect[]>, void>({
       query: () => ({
@@ -137,6 +158,9 @@ export const {
   useGetUserSelectQuery,
   useGetRoleSelectQuery,
   useGetCategorySelectQuery,
+  useGetCategoryTreeSelectQuery,
+  useGetUnitSelectQuery,
+  useGetAttributeSelectQuery,
   useGetBrandSelectQuery,
   useGetProductSelectQuery,
   useGetWarehouseSelectQuery,

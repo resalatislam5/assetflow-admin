@@ -1,3 +1,5 @@
+import type { UploadFile } from 'antd';
+
 export interface ICreateSupplierPayment {
   branch_id?: number | string;
   supplier_id: number | string;
@@ -8,7 +10,7 @@ export interface ICreateSupplierPayment {
   payment_date?: string;
   reference?: string;
   notes?: string;
-  image?: string;
+  image?: UploadFile[] | string;
 }
 
 export interface ISupplierPaymentList {

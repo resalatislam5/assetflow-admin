@@ -1,16 +1,58 @@
-import { Card, Descriptions, Image, Space, Spin, Table, Tag } from 'antd';
+import { PrinterOutlined } from '@ant-design/icons';
+import { Button, Card, Descriptions, Image, Space, Spin, Table, Tag } from 'antd';
+import { useMemo } from 'react';
+import { openModal } from '../../../../app/features/modalSlice';
+import { useAppDispatch } from '../../../../app/hooks/hooks';
 import { useGetSingleProductQuery } from '../api/productEndpoints';
 import { dateAndTimeFormat } from '../../../../common/utils/helper.function';
 import { CustomImage } from '../../../../common/components/Image';
-import type { IProductVariant } from '../types/productTypes';
+import BarcodeLabelModal from './BarcodeLabelModal';
+import type {
+  IProductBarcode,
+  IProductComboItem,
+  IProductPriceTier,
+  IProductUnit,
+  IProductVariant,
+} from '../types/productTypes';
 
 type Props = {
   id: string | number;
 };
 
+const sanitizeRichHtml = (html: string): string => {
+  if (!html) return '';
+  if (typeof window === 'undefined' || typeof DOMParser === 'undefined') {
+    return html;
+  }
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, 'text/html');
+  doc
+    .querySelectorAll('script, style, iframe, object, embed, link, meta')
+    .forEach((el) => el.remove());
+  doc.querySelectorAll('*').forEach((el) => {
+    Array.from(el.attributes).forEach((attr) => {
+      const name = attr.name.toLowerCase();
+      const val = attr.value.trim().toLowerCase();
+      if (
+        name.startsWith('on') ||
+        ((name === 'href' || name === 'src') && val.startsWith('javascript:'))
+      ) {
+        el.removeAttribute(attr.name);
+      }
+    });
+  });
+  return doc.body.innerHTML;
+};
+
 const ViewProduct = ({ id }: Props) => {
+  const dispatch = useAppDispatch();
   const { data, isLoading } = useGetSingleProductQuery(id);
   const product = data?.data;
+
+  const sanitizedDescription = useMemo(
+    () => (product?.description ? sanitizeRichHtml(product.description) : ''),
+    [product],
+  );
 
   if (isLoading) {
     return (
@@ -31,7 +73,26 @@ const ViewProduct = ({ id }: Props) => {
   };
 
   return (
-    <Card className='modal-container'>
+    <Card
+      className='modal-container'
+      extra={
+        <Button
+          icon={<PrinterOutlined />}
+          onClick={() =>
+            dispatch(
+              openModal({
+                title: 'Print Barcode Label',
+                content: <BarcodeLabelModal products={[product]} />,
+                open: true,
+                width: 800,
+              }),
+            )
+          }
+        >
+          Print Barcode
+        </Button>
+      }
+    >
       <Descriptions bordered column={2}>
         <Descriptions.Item label='Product Title' span={2}>
           <strong>{product.title}</strong>
@@ -64,7 +125,9 @@ const ViewProduct = ({ id }: Props) => {
           )}
         </Descriptions.Item>
         <Descriptions.Item label='Unit'>
-          {product.unit || 'PCS'}
+          {product.unit_name
+            ? `${product.unit_name} (${product.unit || 'PCS'})`
+            : product.unit || 'PCS'}
           {product.allow_fractional_qty && (
             <Tag color='green' style={{ marginLeft: 8 }}>
               Fractional
@@ -131,7 +194,11 @@ const ViewProduct = ({ id }: Props) => {
           {product.short_description || 'N/A'}
         </Descriptions.Item>
         <Descriptions.Item label='Full Description' span={2}>
-          {product.description || 'N/A'}
+          {sanitizedDescription ? (
+            <div dangerouslySetInnerHTML={{ __html: sanitizedDescription }} />
+          ) : (
+            'N/A'
+          )}
         </Descriptions.Item>
         <Descriptions.Item label='Thumbnail (Primary Image)' span={2}>
           {product.primary_image ? (
@@ -147,13 +214,21 @@ const ViewProduct = ({ id }: Props) => {
           )}
         </Descriptions.Item>
         <Descriptions.Item label='Gallery Images' span={2}>
-          {product.images?.filter((img) => !img.is_primary && img.image_url !== product.primary_image).length ? (
+          {product.images?.filter(
+            (img) => !img.is_primary && img.image_url !== product.primary_image,
+          ).length ? (
             <Image.PreviewGroup>
               <Space wrap size='middle'>
                 {product.images
-                  .filter((img) => !img.is_primary && img.image_url !== product.primary_image)
+                  .filter(
+                    (img) =>
+                      !img.is_primary && img.image_url !== product.primary_image,
+                  )
                   .map((img) => (
-                    <div key={img.id || img.image_url} style={{ textAlign: 'center' }}>
+                    <div
+                      key={img.id || img.image_url}
+                      style={{ textAlign: 'center' }}
+                    >
                       <CustomImage
                         src={img.image_url}
                         alt={img.alt_text || product.title}
@@ -180,8 +255,45 @@ const ViewProduct = ({ id }: Props) => {
             pagination={false}
             size='small'
             bordered
+            scroll={{ x: true }}
             columns={[
-              { title: 'Variant Name', dataIndex: 'variant_name', key: 'variant_name' },
+              {
+                title: 'Image',
+                dataIndex: 'image_url',
+                key: 'image_url',
+                width: 60,
+                render: (val) =>
+                  val ? <CustomImage src={val} width={36} height={36} /> : '—',
+              },
+              {
+                title: 'Variant Name',
+                dataIndex: 'variant_name',
+                key: 'variant_name',
+              },
+              {
+                title: 'Attributes',
+                dataIndex: 'attributes_json',
+                key: 'attributes_json',
+                render: (attrs: Record<string, unknown> | undefined) => {
+                  const entries = Object.entries(attrs || {}).filter(
+                    ([, val]) =>
+                      val !== undefined &&
+                      val !== null &&
+                      String(val).trim() !== '',
+                  );
+                  return entries.length > 0 ? (
+                    <Space wrap size={4}>
+                      {entries.map(([k, v]) => (
+                        <Tag key={k} color='blue' style={{ margin: 0 }}>
+                          {k}: {String(v)}
+                        </Tag>
+                      ))}
+                    </Space>
+                  ) : (
+                    '—'
+                  );
+                },
+              },
               { title: 'SKU', dataIndex: 'sku', key: 'sku' },
               {
                 title: 'Short Code',
@@ -199,7 +311,10 @@ const ViewProduct = ({ id }: Props) => {
                 title: 'Purchase Price',
                 dataIndex: 'purchase_price',
                 key: 'purchase_price',
-                render: (val) => (val !== undefined && val !== null ? `৳${Number(val).toFixed(2)}` : '—'),
+                render: (val) =>
+                  val !== undefined && val !== null
+                    ? `৳${Number(val).toFixed(2)}`
+                    : '—',
               },
               {
                 title: 'Price',
@@ -240,6 +355,201 @@ const ViewProduct = ({ id }: Props) => {
                     {active ? 'ACTIVE' : 'INACTIVE'}
                   </Tag>
                 ),
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      {product.product_units && product.product_units.length > 0 && (
+        <div style={{ marginTop: 24 }}>
+          <h4>Alternate Units & Pack Pricing ({product.product_units.length})</h4>
+          <Table<IProductUnit>
+            dataSource={product.product_units}
+            rowKey={(r) => String(r.id || r.unit_id)}
+            pagination={false}
+            size='small'
+            bordered
+            scroll={{ x: true }}
+            columns={[
+              {
+                title: 'Unit',
+                key: 'unit',
+                render: (_, r) => (
+                  <span>
+                    <strong>{r.unit_name || r.unit_code}</strong> ({r.unit_code})
+                  </span>
+                ),
+              },
+              {
+                title: 'Conversion',
+                key: 'conversion',
+                render: (_, r) => (
+                  <span>
+                    1 {r.unit_code} = <strong>{Number(r.conversion_factor)}</strong> {product.unit || 'BASE'}
+                    {r.parent_unit_code && r.parent_conversion_qty
+                      ? ` (${Number(r.parent_conversion_qty)} ${r.parent_unit_code})`
+                      : ''}
+                  </span>
+                ),
+              },
+              {
+                title: 'Purchase Price',
+                dataIndex: 'purchase_price',
+                key: 'purchase_price',
+                render: (val) => `৳${Number(val || 0).toFixed(2)}`,
+              },
+              {
+                title: 'Selling Price',
+                dataIndex: 'selling_price',
+                key: 'selling_price',
+                render: (val) => <strong>৳{Number(val || 0).toFixed(2)}</strong>,
+              },
+              {
+                title: 'Wholesale',
+                dataIndex: 'wholesale_price',
+                key: 'wholesale_price',
+                render: (val) => (val ? `৳${Number(val).toFixed(2)}` : '—'),
+              },
+              {
+                title: 'Min Price',
+                dataIndex: 'min_selling_price',
+                key: 'min_selling_price',
+                render: (val) => (val ? `৳${Number(val).toFixed(2)}` : '—'),
+              },
+              {
+                title: 'Barcode',
+                dataIndex: 'barcode',
+                key: 'barcode',
+                render: (val) => val || '—',
+              },
+              {
+                title: 'Defaults',
+                key: 'defaults',
+                render: (_, r) => (
+                  <Space size={4}>
+                    {r.is_default_purchase && <Tag color='cyan'>Purchase</Tag>}
+                    {r.is_default_sale && <Tag color='blue'>Sale</Tag>}
+                    {!r.is_default_purchase && !r.is_default_sale && '—'}
+                  </Space>
+                ),
+              },
+              {
+                title: 'Status',
+                dataIndex: 'is_active',
+                key: 'is_active',
+                render: (active) => (
+                  <Tag color={active !== false ? 'green' : 'red'}>
+                    {active !== false ? 'ACTIVE' : 'INACTIVE'}
+                  </Tag>
+                ),
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      {product.price_tiers && product.price_tiers.length > 0 && (
+        <div style={{ marginTop: 24 }}>
+          <h4>Quantity Tier Auto-Pricing ({product.price_tiers.length})</h4>
+          <Table<IProductPriceTier>
+            dataSource={product.price_tiers}
+            rowKey={(r) => String(r.id || `${r.unit_id}-${r.min_qty}`)}
+            pagination={false}
+            size='small'
+            bordered
+            columns={[
+              {
+                title: 'Unit',
+                key: 'unit',
+                render: (_, r) => `${r.unit_name || ''} (${r.unit_code || r.unit_id})`,
+              },
+              {
+                title: 'Min Quantity',
+                dataIndex: 'min_qty',
+                key: 'min_qty',
+                render: (val, r) => `${Number(val)}+ ${r.unit_code || ''}`,
+              },
+              {
+                title: 'Tier Unit Price',
+                dataIndex: 'unit_price',
+                key: 'unit_price',
+                render: (val) => <strong>৳{Number(val).toFixed(2)}</strong>,
+              },
+              {
+                title: 'Status',
+                dataIndex: 'is_active',
+                key: 'is_active',
+                render: (active) => (
+                  <Tag color={active !== false ? 'green' : 'red'}>
+                    {active !== false ? 'ACTIVE' : 'INACTIVE'}
+                  </Tag>
+                ),
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      {product.barcodes && product.barcodes.length > 0 && (
+        <div style={{ marginTop: 24 }}>
+          <h4>Additional / Pack Barcodes ({product.barcodes.length})</h4>
+          <Table<IProductBarcode>
+            dataSource={product.barcodes}
+            rowKey='id'
+            pagination={false}
+            size='small'
+            bordered
+            columns={[
+              { title: 'Barcode', dataIndex: 'barcode', key: 'barcode' },
+              {
+                title: 'Type',
+                dataIndex: 'barcode_type',
+                key: 'barcode_type',
+                render: (val) => <Tag color='blue'>{val}</Tag>,
+              },
+              {
+                title: 'Conversion Qty',
+                dataIndex: 'conversion_qty',
+                key: 'conversion_qty',
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      {product.combo_items && product.combo_items.length > 0 && (
+        <div style={{ marginTop: 24 }}>
+          <h4>Combo / Bundle Components ({product.combo_items.length})</h4>
+          <Table<IProductComboItem>
+            dataSource={product.combo_items}
+            rowKey='id'
+            pagination={false}
+            size='small'
+            bordered
+            columns={[
+              {
+                title: 'Component Product',
+                dataIndex: 'component_title',
+                key: 'component_title',
+                render: (val, rec) => (
+                  <span>
+                    {val} ({rec.component_sku})
+                    {rec.component_variant_name ? ` — ${rec.component_variant_name}` : ''}
+                  </span>
+                ),
+              },
+              {
+                title: 'Quantity',
+                dataIndex: 'quantity',
+                key: 'quantity',
+              },
+              {
+                title: 'Component Price',
+                dataIndex: 'component_price',
+                key: 'component_price',
+                render: (val) =>
+                  val !== undefined ? `৳${Number(val).toFixed(2)}` : '—',
               },
             ]}
           />

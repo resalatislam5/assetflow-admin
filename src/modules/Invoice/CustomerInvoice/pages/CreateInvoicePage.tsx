@@ -47,6 +47,7 @@ const CreateOrderPage = () => {
             ? Number(values.warehouse_id)
             : undefined,
         product_id: Number(item.product_id),
+        unit_id: item.unit_id ? Number(item.unit_id) : undefined,
         product_title: item.product_title || prod?.title || 'Product',
         sku: item.sku || prod?.sku || 'SKU',
         unit_price: Number(item.unit_price),

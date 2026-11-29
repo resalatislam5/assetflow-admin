@@ -1,4 +1,4 @@
-import { Space, Typography } from 'antd';
+import { Col, Select, Space, Typography } from 'antd';
 import { openModal } from '../../../../app/features/modalSlice';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import AntTable from '../../../../common/Table/AntTable';
@@ -18,12 +18,12 @@ import {
 import CreateBrand from '../components/CreateBrand';
 import UpdateBrand from '../components/UpdateBrand';
 import ViewBrand from '../components/ViewBrand';
-import type { IBrandList } from '../types/brandTypes';
+import type { IBrandList, IBrandQuery } from '../types/brandTypes';
 
 const BrandList = () => {
   const { can_create, can_delete, can_update } = useCheckPermission('BRAND');
   const dispatch = useAppDispatch();
-  const { query } = useQueryParams();
+  const { query, setQuery } = useQueryParams<IBrandQuery>();
   const { data, isLoading, isFetching } = useGetBrandListQuery(query);
   const [deleteBrand, { isLoading: isDeleting }] = useDeleteBrandMutation();
 
@@ -41,6 +41,21 @@ const BrandList = () => {
       }
       title='Brand List'
       options={{ showButton: can_create }}
+      additionalFilter={
+        <Col xs={24} sm={12} lg={4}>
+          <Select
+            style={{ width: '100%' }}
+            placeholder='Filter by Status'
+            allowClear
+            value={query.status}
+            onChange={(val) => setQuery({ status: val })}
+            options={[
+              { label: 'ACTIVE', value: 'ACTIVE' },
+              { label: 'INACTIVE', value: 'INACTIVE' },
+            ]}
+          />
+        </Col>
+      }
     >
       <AntTable<IBrandList>
         dataSource={data?.data || []}

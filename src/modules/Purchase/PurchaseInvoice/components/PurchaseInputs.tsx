@@ -20,7 +20,7 @@ import {
   FormInputTextArea,
 } from '../../../../common/Form/FormIInput';
 import {
-  SelectAccount,
+  PaymentMethodWithAccount,
   SelectBranch,
   SelectProduct,
   SelectSupplier,
@@ -30,6 +30,10 @@ import {
   type IProductSelect,
 } from '../../../../common/SelectWithApi';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
+import {
+  buildProductUnitOptions,
+  formatQtyNumber,
+} from '../../../../common/utils/uomFormat';
 import type { ICreatePurchase } from '../types/purchaseTypes';
 
 type Props = {
@@ -48,15 +52,25 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
 
   const watchedBranchId = Form.useWatch('branch_id', form);
   const watchedWarehouseId = Form.useWatch('warehouse_id', form);
-  const [destinationType, setDestinationType] = useState<'WAREHOUSE' | 'BRANCH'>(() => {
+  const [destinationType, setDestinationType] = useState<
+    'WAREHOUSE' | 'BRANCH'
+  >(() => {
     if (isBranch) return 'BRANCH';
     return 'WAREHOUSE';
   });
 
   useEffect(() => {
-    if (watchedBranchId && !watchedWarehouseId && destinationType !== 'BRANCH') {
+    if (
+      watchedBranchId &&
+      !watchedWarehouseId &&
+      destinationType !== 'BRANCH'
+    ) {
       setDestinationType('BRANCH');
-    } else if (watchedWarehouseId && !watchedBranchId && destinationType !== 'WAREHOUSE') {
+    } else if (
+      watchedWarehouseId &&
+      !watchedBranchId &&
+      destinationType !== 'WAREHOUSE'
+    ) {
       setDestinationType('WAREHOUSE');
     }
   }, [watchedBranchId, watchedWarehouseId, destinationType]);
@@ -93,39 +107,43 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
     const hasVariants = Boolean(
       prod.has_variants || (prod.variants && prod.variants.length > 0),
     );
-    if (hasVariants && prod.variants && prod.variants.length > 0) {
-      const firstVariant = prod.variants[0];
-      const defaultPurchaseCost = Number(
-        firstVariant.purchase_price ?? prod.purchase_price ?? firstVariant.price ?? prod.base_price ?? 0,
-      );
-      const defaultPrice = Number(firstVariant.price || prod.base_price || 0);
-      const defaultSpecial =
-        firstVariant.special_price !== undefined &&
-        firstVariant.special_price !== null
-          ? Number(firstVariant.special_price)
-          : prod.special_price !== undefined && prod.special_price !== null
-            ? Number(prod.special_price)
-            : undefined;
+    const selectedVariant =
+      hasVariants && prod.variants && prod.variants.length > 0
+        ? prod.variants[0]
+        : undefined;
+    const unitOptions = buildProductUnitOptions(prod, selectedVariant);
+    const defaultPurchaseUnit =
+      unitOptions.find((u) => u.is_default_purchase) || unitOptions[0];
 
-      form.setFieldValue(['items', rowIndex, 'variant_id'], firstVariant.id);
-      form.setFieldValue(['items', rowIndex, 'unit_cost'], defaultPurchaseCost);
-      form.setFieldValue(['items', rowIndex, 'purchase_price'], defaultPurchaseCost);
-      form.setFieldValue(['items', rowIndex, 'base_price'], defaultPrice);
-      form.setFieldValue(['items', rowIndex, 'special_price'], defaultSpecial);
-    } else {
-      const defaultPurchaseCost = Number(prod.purchase_price ?? prod.base_price ?? 0);
-      const defaultPrice = Number(prod.base_price || 0);
-      const defaultSpecial =
-        prod.special_price !== undefined && prod.special_price !== null
+    const defaultPurchaseCost = defaultPurchaseUnit
+      ? defaultPurchaseUnit.purchase_price
+      : Number(selectedVariant?.purchase_price ?? prod.purchase_price ?? 0);
+    const defaultPrice = defaultPurchaseUnit
+      ? defaultPurchaseUnit.selling_price
+      : Number(selectedVariant?.price ?? prod.base_price ?? 0);
+    const defaultSpecial =
+      selectedVariant?.special_price !== undefined &&
+      selectedVariant?.special_price !== null
+        ? Number(selectedVariant.special_price)
+        : prod.special_price !== undefined && prod.special_price !== null
           ? Number(prod.special_price)
           : undefined;
 
-      form.setFieldValue(['items', rowIndex, 'variant_id'], undefined);
-      form.setFieldValue(['items', rowIndex, 'unit_cost'], defaultPurchaseCost);
-      form.setFieldValue(['items', rowIndex, 'purchase_price'], defaultPurchaseCost);
-      form.setFieldValue(['items', rowIndex, 'base_price'], defaultPrice);
-      form.setFieldValue(['items', rowIndex, 'special_price'], defaultSpecial);
-    }
+    form.setFieldValue(
+      ['items', rowIndex, 'variant_id'],
+      selectedVariant ? selectedVariant.id : undefined,
+    );
+    form.setFieldValue(
+      ['items', rowIndex, 'unit_id'],
+      defaultPurchaseUnit ? defaultPurchaseUnit.unit_id : undefined,
+    );
+    form.setFieldValue(['items', rowIndex, 'unit_cost'], defaultPurchaseCost);
+    form.setFieldValue(
+      ['items', rowIndex, 'purchase_price'],
+      defaultPurchaseCost,
+    );
+    form.setFieldValue(['items', rowIndex, 'base_price'], defaultPrice);
+    form.setFieldValue(['items', rowIndex, 'special_price'], defaultSpecial);
   };
 
   const handleVariantChange = (
@@ -137,21 +155,66 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
     const variant = prod?.variants?.find(
       (v) => String(v.id) === String(variantId),
     );
-    if (variant) {
-      const variantPurchaseCost = Number(
-        variant.purchase_price ?? prod?.purchase_price ?? variant.price ?? 0,
-      );
-      const variantPrice = Number(variant.price || 0);
+    if (prod && variant) {
+      const unitOptions = buildProductUnitOptions(prod, variant);
+      const currentUnitId = form.getFieldValue(['items', rowIndex, 'unit_id']);
+      const matchedUnit =
+        unitOptions.find((u) => Number(u.unit_id) === Number(currentUnitId)) ||
+        unitOptions.find((u) => u.is_default_purchase) ||
+        unitOptions[0];
+      const variantPurchaseCost = matchedUnit
+        ? matchedUnit.purchase_price
+        : Number(
+            variant.purchase_price ?? prod?.purchase_price ?? variant.price ?? 0,
+          );
+      const variantPrice = matchedUnit
+        ? matchedUnit.selling_price
+        : Number(variant.price || 0);
       const variantSpecial =
         variant.special_price !== undefined && variant.special_price !== null
           ? Number(variant.special_price)
           : undefined;
 
+      form.setFieldValue(
+        ['items', rowIndex, 'unit_id'],
+        matchedUnit ? matchedUnit.unit_id : undefined,
+      );
       form.setFieldValue(['items', rowIndex, 'unit_cost'], variantPurchaseCost);
-      form.setFieldValue(['items', rowIndex, 'purchase_price'], variantPurchaseCost);
+      form.setFieldValue(
+        ['items', rowIndex, 'purchase_price'],
+        variantPurchaseCost,
+      );
       form.setFieldValue(['items', rowIndex, 'base_price'], variantPrice);
       form.setFieldValue(['items', rowIndex, 'special_price'], variantSpecial);
     }
+  };
+
+  const handleUnitChange = (unitId: number | string, rowIndex: number) => {
+    const productId = form.getFieldValue(['items', rowIndex, 'product_id']);
+    const variantId = form.getFieldValue(['items', rowIndex, 'variant_id']);
+    const prod = productMap.get(productId);
+    if (!prod) return;
+    const variant = prod.variants?.find(
+      (v) => String(v.id) === String(variantId),
+    );
+    const unitOptions = buildProductUnitOptions(prod, variant);
+    const selectedUnit = unitOptions.find(
+      (u) => Number(u.unit_id) === Number(unitId),
+    );
+    if (!selectedUnit) return;
+
+    form.setFieldValue(
+      ['items', rowIndex, 'unit_cost'],
+      selectedUnit.purchase_price,
+    );
+    form.setFieldValue(
+      ['items', rowIndex, 'purchase_price'],
+      selectedUnit.purchase_price,
+    );
+    form.setFieldValue(
+      ['items', rowIndex, 'base_price'],
+      selectedUnit.selling_price,
+    );
   };
 
   const subtotal = items.reduce((sum, item) => {
@@ -175,6 +238,7 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
       initialValues={{
         purchase_date: dayjs(),
         status: 'RECEIVED',
+        payment_method: undefined,
         discount_amount: 0,
         shipping_cost: 0,
         paid_amount: 0,
@@ -231,15 +295,16 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
             lg={6}
           />
         )}
-        {!isWarehouse && (!isBranch ? destinationType === 'WAREHOUSE' : false) && (
-          <SelectWarehouse
-            name='warehouse_id'
-            label='Destination Warehouse'
-            required
-            md={12}
-            lg={6}
-          />
-        )}
+        {!isWarehouse &&
+          (!isBranch ? destinationType === 'WAREHOUSE' : false) && (
+            <SelectWarehouse
+              name='warehouse_id'
+              label='Destination Warehouse'
+              required
+              md={12}
+              lg={6}
+            />
+          )}
         <FormInputDate
           name='purchase_date'
           label='Purchase Date'
@@ -259,7 +324,6 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
             { label: 'Ordered', value: 'ORDERED' },
             { label: 'Partially Received', value: 'PARTIALLY_RECEIVED' },
             { label: 'Cancelled', value: 'CANCELLED' },
-            { label: 'Returned', value: 'RETURNED' },
           ]}
         />
       </Row>
@@ -281,14 +345,33 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
                 (selectedProd?.variants && selectedProd.variants.length > 0),
               );
               const variantList = selectedProd?.variants || [];
+              const selectedVariant = variantList.find(
+                (v) => String(v.id) === String(currentItem?.variant_id),
+              );
+              const unitOptions = selectedProd
+                ? buildProductUnitOptions(selectedProd, selectedVariant)
+                : [];
+              const selectedUnit =
+                unitOptions.find(
+                  (u) => Number(u.unit_id) === Number(currentItem?.unit_id),
+                ) || unitOptions[0];
+              const allowDecimal = Boolean(selectedUnit?.allow_decimal);
+              const conversionFactor = Number(selectedUnit?.conversion_factor || 1);
+              const baseUnitCode =
+                unitOptions.find((u) => u.is_base)?.unit_code ||
+                selectedProd?.unit ||
+                'BASE';
 
               const currentCost = Number(
                 currentItem?.unit_cost !== undefined
                   ? currentItem.unit_cost
                   : currentItem?.purchase_price || 0,
               );
-              const lineTotal =
-                Number(currentItem?.quantity || 0) * currentCost;
+              const qtyVal = Number(currentItem?.quantity || 0);
+              const lineTotal = qtyVal * currentCost;
+              const normalizedBaseQty = qtyVal * conversionFactor;
+              const normalizedBaseCost =
+                conversionFactor > 0 ? currentCost / conversionFactor : currentCost;
 
               return (
                 <Card
@@ -304,8 +387,8 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
                     <Col
                       xs={24}
                       sm={24}
-                      md={hasVariants ? 8 : 11}
-                      lg={hasVariants ? 8 : 11}
+                      md={hasVariants ? 6 : 8}
+                      lg={hasVariants ? 6 : 8}
                     >
                       <SelectProduct
                         {...restField}
@@ -322,7 +405,7 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
                     </Col>
 
                     {hasVariants && (
-                      <Col xs={24} sm={12} md={6} lg={6}>
+                      <Col xs={24} sm={12} md={4} lg={4}>
                         <SelectVariant
                           {...restField}
                           name={[name, 'variant_id']}
@@ -339,6 +422,28 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
                       </Col>
                     )}
 
+                    <Col xs={12} sm={6} md={3} lg={3}>
+                      <Form.Item
+                        {...restField}
+                        name={[name, 'unit_id']}
+                        label='Unit'
+                        style={{ marginBottom: 16 }}
+                      >
+                        <Select
+                          placeholder='Unit'
+                          disabled={unitOptions.length === 0}
+                          options={unitOptions.map((u) => ({
+                            label:
+                              u.conversion_factor > 1
+                                ? `${u.unit_name} (${u.conversion_factor} ${baseUnitCode})`
+                                : `${u.unit_name} (${u.unit_code})`,
+                            value: u.unit_id,
+                          }))}
+                          onChange={(val) => handleUnitChange(val, name)}
+                        />
+                      </Form.Item>
+                    </Col>
+
                     <Col
                       xs={12}
                       sm={6}
@@ -349,7 +454,8 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
                         {...restField}
                         name={[name, 'quantity']}
                         label='Quantity'
-                        min={1}
+                        min={allowDecimal ? 0.001 : 1}
+                        precision={allowDecimal ? 3 : 0}
                         required
                         md={24}
                         lg={24}
@@ -359,8 +465,8 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
                     <Col
                       xs={12}
                       sm={6}
-                      md={hasVariants ? 3 : 4}
-                      lg={hasVariants ? 3 : 4}
+                      md={hasVariants ? 4 : 4}
+                      lg={hasVariants ? 4 : 4}
                     >
                       <FormInputNumber
                         {...restField}
@@ -374,7 +480,7 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
                       />
                     </Col>
 
-                    <Col xs={18} sm={6} md={3} lg={3}>
+                    <Col xs={18} sm={6} md={3} lg={4}>
                       <Form.Item label='Line Total'>
                         <div
                           style={{
@@ -411,6 +517,13 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
                       )}
                     </Col>
                   </Row>
+
+                  {selectedProd && conversionFactor > 1 && qtyVal > 0 && (
+                    <div style={{ fontSize: 12, color: '#0958d9', marginBottom: 8 }}>
+                      Stock Credit: <strong>+{formatQtyNumber(normalizedBaseQty)} {baseUnitCode}</strong>
+                      {' | '}Base Unit Cost: <strong>৳{normalizedBaseCost.toFixed(2)}/{baseUnitCode}</strong>
+                    </div>
+                  )}
 
                   <div
                     style={{
@@ -495,7 +608,9 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
       </Form.List>
 
       <Typography.Title level={5} style={{ marginTop: 24, marginBottom: 8 }}>
-        Settlement & Double-Entry Accounting
+        {editMode
+          ? 'Billing Adjustments'
+          : 'Settlement & Double-Entry Accounting'}
       </Typography.Title>
 
       <Row gutter={[16, 0]}>
@@ -504,8 +619,26 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='Discount (৳)'
           min={0}
           precision={2}
+          rules={[
+            {
+              validator: (_: unknown, val: number) => {
+                if (
+                  val !== undefined &&
+                  val !== null &&
+                  Number(val) > subtotal
+                ) {
+                  return Promise.reject(
+                    new Error(
+                      `Discount cannot exceed subtotal of ৳${subtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+                    ),
+                  );
+                }
+                return Promise.resolve();
+              },
+            },
+          ]}
           md={12}
-          lg={6}
+          lg={editMode ? 12 : 6}
         />
         <FormInputNumber
           name='shipping_cost'
@@ -513,22 +646,50 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
           min={0}
           precision={2}
           md={12}
-          lg={6}
+          lg={editMode ? 12 : 6}
         />
-        <FormInputNumber
-          name='paid_amount'
-          label='Paid Amount (৳)'
-          min={0}
-          precision={2}
-          md={12}
-          lg={6}
-        />
-        <SelectAccount
-          name='payment_account_id'
-          label='Disbursement Account'
-          md={12}
-          lg={6}
-        />
+        {!editMode && (
+          <>
+            <FormInputNumber
+              name='paid_amount'
+              label='Paid Amount (৳)'
+              min={0}
+              precision={2}
+              rules={[
+                {
+                  validator: (_: unknown, val: number) => {
+                    if (
+                      val !== undefined &&
+                      val !== null &&
+                      Number(val) > grandTotal
+                    ) {
+                      return Promise.reject(
+                        new Error(
+                          `Paid amount cannot exceed grand total of ৳${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+                        ),
+                      );
+                    }
+                    return Promise.resolve();
+                  },
+                },
+              ]}
+              md={12}
+              lg={6}
+            />
+            <PaymentMethodWithAccount
+              form={form}
+              methodName='payment_method'
+              methodLabel='Payment Type'
+              accountName='payment_account_id'
+              accountLabel='Disbursement Account'
+              required={paidAmount > 0}
+              methodMd={12}
+              methodLg={6}
+              accountMd={12}
+              accountLg={6}
+            />
+          </>
+        )}
         <FormInputTextArea
           name='notes'
           label='Purchase Memo / Notes'
@@ -550,7 +711,7 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
         }}
       >
         <Row gutter={[16, 8]} justify='space-between' align='middle'>
-          <Col xs={12} sm={6} md={4}>
+          <Col xs={12} sm={6} md={editMode ? 6 : 4}>
             <span style={{ color: '#64748b', fontSize: 12 }}>
               Items Subtotal:
             </span>
@@ -558,7 +719,7 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
               ৳ {subtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </div>
           </Col>
-          <Col xs={12} sm={6} md={4}>
+          <Col xs={12} sm={6} md={editMode ? 6 : 4}>
             <span style={{ color: '#64748b', fontSize: 12 }}>Discount:</span>
             <div style={{ fontWeight: 600, fontSize: 15, color: '#ff4d4f' }}>
               - ৳{' '}
@@ -567,7 +728,7 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
               })}
             </div>
           </Col>
-          <Col xs={12} sm={6} md={4}>
+          <Col xs={12} sm={6} md={editMode ? 6 : 4}>
             <span style={{ color: '#64748b', fontSize: 12 }}>
               Shipping Cost:
             </span>
@@ -578,30 +739,32 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
               })}
             </div>
           </Col>
-          <Col xs={12} sm={6} md={6}>
-            <span style={{ color: '#64748b', fontSize: 12 }}>
-              Grand Total:
-            </span>
+          <Col xs={12} sm={6} md={editMode ? 6 : 6}>
+            <span style={{ color: '#64748b', fontSize: 12 }}>Grand Total:</span>
             <div style={{ fontWeight: 700, fontSize: 17, color: '#0958d9' }}>
               ৳{' '}
               {grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </div>
           </Col>
-          <Col xs={12} sm={6} md={6}>
-            <span style={{ color: '#64748b', fontSize: 12 }}>
-              Due to Supplier:
-            </span>
-            <div
-              style={{
-                fontWeight: 700,
-                fontSize: 17,
-                color: dueAmount > 0 ? '#d9383a' : '#52c41a',
-              }}
-            >
-              ৳{' '}
-              {dueAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-            </div>
-          </Col>
+          {!editMode && (
+            <Col xs={12} sm={6} md={6}>
+              <span style={{ color: '#64748b', fontSize: 12 }}>
+                Due to Supplier:
+              </span>
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: 17,
+                  color: dueAmount > 0 ? '#d9383a' : '#52c41a',
+                }}
+              >
+                ৳{' '}
+                {dueAmount.toLocaleString('en-US', {
+                  minimumFractionDigits: 2,
+                })}
+              </div>
+            </Col>
+          )}
         </Row>
       </Card>
 

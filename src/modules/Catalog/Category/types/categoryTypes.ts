@@ -1,12 +1,21 @@
 import type { UploadFile } from 'antd/es/upload';
 
+export interface ICategoryAttributeItem {
+  id: number;
+  name: string;
+  slug: string;
+  type: 'SELECT' | 'RADIO' | 'TEXT' | 'COLOR';
+}
+
 export interface ICreateCategory {
   name: string;
   parent_id?: number | string;
   description?: string;
   image?: string | UploadFile[];
+  remove_image?: boolean;
   display_order?: number;
   status?: 'ACTIVE' | 'INACTIVE';
+  attribute_ids?: number[];
 }
 
 export interface ICategoryList {
@@ -25,8 +34,22 @@ export interface ICategoryList {
   updated_at?: string;
 }
 
+export interface ICategoryTreeItem {
+  id: number | string;
+  parent_id?: number | string | null;
+  name: string;
+  slug: string;
+  image?: string;
+  display_order?: number;
+  is_active?: boolean;
+  status?: 'ACTIVE' | 'INACTIVE';
+  children?: ICategoryTreeItem[];
+}
+
 export interface IViewCategory extends ICategoryList {
   parent_name?: string;
+  attribute_ids?: number[];
+  attributes?: ICategoryAttributeItem[];
 }
 
 export type ICategoryQuery = Partial<{
@@ -35,5 +58,5 @@ export type ICategoryQuery = Partial<{
   search: string;
   status: 'ACTIVE' | 'INACTIVE';
   parent_id: string | number;
-  is_root: boolean;
+  is_root: boolean | string;
 }>;

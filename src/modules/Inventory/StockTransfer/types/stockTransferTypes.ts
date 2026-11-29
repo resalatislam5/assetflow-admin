@@ -10,6 +10,7 @@ export type StockTransferStatus =
 export interface IStockTransferItemPayload {
   product_id: number;
   variant_id?: number;
+  unit_id?: number;
   batch_id?: number;
   quantity_sent: number;
   quantity_received?: number;

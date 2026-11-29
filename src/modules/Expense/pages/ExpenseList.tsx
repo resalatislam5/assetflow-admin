@@ -135,12 +135,11 @@ const ExpenseList = () => {
                     )
                   }
                 />
-                {can_delete && (
-                  <DeleteButton
-                    onClick={() => deleteExpense(record.id)}
-                    loading={isDeleting}
-                  />
-                )}
+                <DeleteButton
+                  can_delete={can_delete}
+                  onClick={() => deleteExpense(record.id)}
+                  loading={isDeleting}
+                />
               </Space>
             ),
           },

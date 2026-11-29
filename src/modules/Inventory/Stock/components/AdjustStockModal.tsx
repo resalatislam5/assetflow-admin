@@ -10,6 +10,7 @@ import {
   FormInputTextArea,
 } from '../../../../common/Form/FormIInput';
 import { sanitizeObjectValue } from '../../../../common/utils/sanitizeObjectValue';
+import { buildProductUnitOptions } from '../../../../common/utils/uomFormat';
 import {
   SelectBranch,
   SelectProduct,
@@ -37,6 +38,8 @@ const AdjustStockModal = ({ record }: Props) => {
   const [currentTransactionType, setCurrentTransactionType] = useState<TransactionType>(
     'MANUAL_ADJUSTMENT'
   );
+  const watchedVariantId = Form.useWatch('variant_id', form);
+  const watchedUnitId = Form.useWatch('unit_id', form);
 
   const selectedProduct = productData?.data?.find(
     (p) => String(p.id) === String(selectedProductId)
@@ -47,6 +50,16 @@ const AdjustStockModal = ({ record }: Props) => {
       label: `${v.variant_name} (${v.sku})`,
       value: v.id,
     })) || [];
+
+  const selectedVariant = selectedProduct?.variants?.find(
+    (v) => Number(v.id) === Number(watchedVariantId ?? record?.variant_id)
+  );
+  const unitOptions = selectedProduct
+    ? buildProductUnitOptions(selectedProduct, selectedVariant)
+    : [];
+  const selectedUnit =
+    unitOptions.find((u) => Number(u.unit_id) === Number(watchedUnitId)) ||
+    unitOptions[0];
 
   const onFinish = async (values: IAdjustStockPayload) => {
     let quantityChange = Number(values.quantity_change);
@@ -61,6 +74,7 @@ const AdjustStockModal = ({ record }: Props) => {
       warehouse_id: record ? record.warehouse_id : isWarehouse && selectedWarehouseId ? selectedWarehouseId : values.warehouse_id ? Number(values.warehouse_id) : undefined,
       product_id: record ? record.product_id : Number(values.product_id),
       variant_id: record?.variant_id ?? (values.variant_id ? Number(values.variant_id) : undefined),
+      unit_id: values.unit_id ? Number(values.unit_id) : undefined,
       quantity_change: quantityChange,
     }) as IAdjustStockPayload;
 
@@ -182,6 +196,9 @@ const AdjustStockModal = ({ record }: Props) => {
                 onChange={(val) => {
                   setSelectedProductId(val as number | string);
                   form.setFieldValue('variant_id', undefined);
+                  const prod = productData?.data?.find((p) => String(p.id) === String(val));
+                  const opts = prod ? buildProductUnitOptions(prod) : [];
+                  form.setFieldValue('unit_id', opts[0]?.unit_id);
                 }}
               />
 
@@ -196,6 +213,20 @@ const AdjustStockModal = ({ record }: Props) => {
                 />
               )}
             </>
+          )}
+
+          {unitOptions.length > 0 && (
+            <FormInputSelect
+              name='unit_id'
+              label='Unit'
+              placeholder='Select unit'
+              required={false}
+              lg={12}
+              options={unitOptions.map((u) => ({
+                label: `${u.unit_name}${u.conversion_factor > 1 ? ` (= ${u.conversion_factor} ${unitOptions[0]?.unit_code || 'PCS'})` : ''}`,
+                value: u.unit_id,
+              }))}
+            />
           )}
 
           <FormInputSelect
@@ -216,6 +247,8 @@ const AdjustStockModal = ({ record }: Props) => {
             name='quantity_change'
             label={getQuantityLabel()}
             placeholder={getQuantityPlaceholder()}
+            precision={selectedUnit?.allow_decimal ? 3 : 0}
+            step={selectedUnit?.allow_decimal ? 0.5 : 1}
             required
             lg={12}
           />

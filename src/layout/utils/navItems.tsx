@@ -37,6 +37,20 @@ export const navItems: INavItem[] = [
         icon: 'ic:twotone-list',
         name: 'BRAND',
       },
+      {
+        key: '/catalog/units',
+        to: '/catalog/units',
+        label: 'Units',
+        icon: 'ic:twotone-list',
+        name: 'UNIT',
+      },
+      {
+        key: '/catalog/attributes',
+        to: '/catalog/attributes',
+        label: 'Variant Attributes',
+        icon: 'ic:twotone-list',
+        name: 'ATTRIBUTE',
+      },
     ],
   },
   {
@@ -233,13 +247,6 @@ export const navItems: INavItem[] = [
     label: 'Company Store',
     icon: 'solar:shop-2-bold-duotone',
     name: 'STORE',
-  },
-  {
-    key: '/recovery',
-    to: '/recovery',
-    label: 'Recovery List',
-    icon: 'solar:refresh-circle-outline',
-    name: 'RECOVERY',
   },
   {
     key: '/account',
@@ -445,6 +452,13 @@ export const navItems: INavItem[] = [
         label: 'Customer Ledger',
         icon: 'ic:twotone-list',
         name: 'CUSTOMER_LEDGER_REPORT',
+      },
+      {
+        key: '/report/supplier-ledger',
+        to: '/report/supplier-ledger',
+        label: 'Supplier Ledger',
+        icon: 'ic:twotone-list',
+        name: 'SUPPLIER_LEDGER_REPORT',
       },
       {
         key: '/report/account-transaction',

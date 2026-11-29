@@ -1,4 +1,4 @@
-import { Popconfirm, Select, Space, Tag } from 'antd';
+import { Select, Space, Tag } from 'antd';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import { openModal } from '../../../../app/features/modalSlice';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
@@ -6,6 +6,7 @@ import { useQueryParams } from '../../../../common/hooks/useQueryParams';
 import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import AntTable from '../../../../common/Table/AntTable';
 import ViewButton from '../../../../common/Button/ViewButton';
+import EditButton from '../../../../common/Button/EditButton';
 import DeleteButton from '../../../../common/Button/DeleteButton';
 import { dateAndTimeFormat } from '../../../../common/utils/helper.function';
 import {
@@ -20,9 +21,10 @@ import {
 import type { IPurchaseReturnList } from '../types/purchaseReturnTypes';
 import CreatePurchaseReturn from '../components/CreatePurchaseReturn';
 import ViewPurchaseReturn from '../components/ViewPurchaseReturn';
+import UpdatePurchaseReturnStatusModal from '../components/UpdatePurchaseReturnStatusModal';
 
 const PurchaseReturnList = () => {
-  const { can_create, can_delete } = useCheckPermission('PURCHASE_RETURN');
+  const { can_create, can_update, can_delete } = useCheckPermission('PURCHASE_RETURN');
   const dispatch = useAppDispatch();
   const { query, setQuery } = useQueryParams();
   const { data, isLoading, isFetching } = useGetPurchaseReturnListQuery(query);
@@ -212,17 +214,26 @@ const PurchaseReturnList = () => {
                     )
                   }
                 />
-                {can_delete && (
-                  <Popconfirm
-                    title='Delete Purchase Return'
-                    description='Are you sure you want to delete this purchase return?'
-                    onConfirm={() => deletePurchaseReturn(record.id)}
-                    okText='Yes'
-                    cancelText='No'
-                  >
-                    <DeleteButton loading={isDeleting} />
-                  </Popconfirm>
-                )}
+                <EditButton
+                  can_update={can_update}
+                  onClick={() =>
+                    dispatch(
+                      openModal({
+                        title: 'Update Purchase Return Status',
+                        content: <UpdatePurchaseReturnStatusModal record={record} />,
+                        open: true,
+                        width: 500,
+                      }),
+                    )
+                  }
+                />
+                <DeleteButton
+                  can_delete={can_delete}
+                  loading={isDeleting}
+                  popconfirmTitle='Delete Purchase Return'
+                  popconfirmDescription='Are you sure you want to delete this purchase return?'
+                  onClick={() => deletePurchaseReturn(record.id)}
+                />
               </Space>
             ),
           },

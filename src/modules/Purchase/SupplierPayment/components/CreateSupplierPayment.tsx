@@ -2,16 +2,18 @@ import { Card, Form } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect } from 'react';
 import { useCreateSupplierPaymentMutation } from '../api/supplierPaymentEndpoints';
-import { sanitizeObjectValue } from '../../../../common/utils/sanitizeObjectValue';
+import { sanitizeFormData } from '../../../../common/utils/sanitizeFormData';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
 import SupplierPaymentInputs from './SupplierPaymentInputs';
 import type { ICreateSupplierPayment } from '../types/supplierPaymentTypes';
 
 type Props = {
   supplierId?: number | string;
+  purchaseId?: number | string;
+  amount?: number;
 };
 
-const CreateSupplierPayment = ({ supplierId }: Props) => {
+const CreateSupplierPayment = ({ supplierId, purchaseId, amount }: Props) => {
   const [form] = Form.useForm<ICreateSupplierPayment>();
   const { isBranch, selectedBranchId } = useActiveLocation();
   const [createPayment, { isLoading }] = useCreateSupplierPaymentMutation();
@@ -23,20 +25,23 @@ const CreateSupplierPayment = ({ supplierId }: Props) => {
   }, [selectedBranchId, form]);
 
   const onFinish = (values: ICreateSupplierPayment) => {
-    const formattedValues: ICreateSupplierPayment = {
+    const rawPayload: Record<string, unknown> = {
       ...values,
-      branch_id: isBranch && selectedBranchId ? selectedBranchId : values.branch_id ? Number(values.branch_id) : undefined,
+      branch_id:
+        isBranch && selectedBranchId
+          ? selectedBranchId
+          : values.branch_id
+            ? Number(values.branch_id)
+            : undefined,
       amount: Number(values.amount),
       payment_date: values.payment_date
         ? dayjs(values.payment_date).toISOString()
         : undefined,
     };
 
-    const sanitized = sanitizeObjectValue(
-      formattedValues,
-    ) as ICreateSupplierPayment;
+    const formData = sanitizeFormData(rawPayload, { fileKeys: ['image'] });
 
-    createPayment(sanitized)
+    createPayment(formData)
       .unwrap()
       .then(() => {
         form.resetFields();
@@ -50,6 +55,8 @@ const CreateSupplierPayment = ({ supplierId }: Props) => {
         onFinish={onFinish}
         loading={isLoading}
         initialSupplierId={supplierId}
+        initialPurchaseId={purchaseId}
+        initialAmount={amount}
       />
     </Card>
   );

@@ -20,14 +20,10 @@ import {
   FormInputTextArea,
 } from '../../../../common/Form/FormIInput';
 import {
-  SelectAccount,
+  PaymentMethodWithAccount,
   SelectBranch,
-  SelectProduct,
   SelectSupplier,
-  SelectVariant,
   SelectWarehouse,
-  useGetProductSelectQuery,
-  type IProductSelect,
 } from '../../../../common/SelectWithApi';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
 import {
@@ -65,25 +61,63 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
 
   const { data: purchaseListRes, isLoading: isPurchasesLoading } =
     useGetPurchaseListQuery({ limit: 100 });
-  const { data: singlePurchaseRes } = useGetSinglePurchaseQuery(
-    selectedPurchaseId || 0,
-    { skip: !selectedPurchaseId },
+  const { data: singlePurchaseRes, isFetching: isSinglePurchaseLoading } =
+    useGetSinglePurchaseQuery(selectedPurchaseId || 0, {
+      skip: !selectedPurchaseId,
+    });
+
+  const invoiceItems = useMemo(
+    () => singlePurchaseRes?.data?.items || [],
+    [singlePurchaseRes],
   );
 
-  const { data: productSelectRes } = useGetProductSelectQuery();
-  const products = useMemo(
-    () => productSelectRes?.data || [],
-    [productSelectRes],
-  );
+  const invoiceProductOptions = useMemo(() => {
+    const map = new Map<
+      number,
+      {
+        product_id: number;
+        label: string;
+        variants: Array<{ id: number; name: string; sku?: string }>;
+      }
+    >();
+    invoiceItems.forEach((it) => {
+      const existing = map.get(it.product_id);
+      const baseLabel = `${it.product_title || `Product #${it.product_id}`}${it.product_sku ? ` (${it.product_sku})` : ''}`;
+      if (!existing) {
+        map.set(it.product_id, {
+          product_id: it.product_id,
+          label: baseLabel,
+          variants: it.variant_id
+            ? [
+                {
+                  id: it.variant_id,
+                  name: it.variant_name || `Variant #${it.variant_id}`,
+                  sku: it.variant_sku,
+                },
+              ]
+            : [],
+        });
+      } else if (
+        it.variant_id &&
+        !existing.variants.some((v) => v.id === it.variant_id)
+      ) {
+        existing.variants.push({
+          id: it.variant_id,
+          name: it.variant_name || `Variant #${it.variant_id}`,
+          sku: it.variant_sku,
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [invoiceItems]);
 
-  const productMap = useMemo(() => {
-    const map = new Map<string | number, IProductSelect>();
-    products.forEach((p) => {
-      map.set(p.id, p);
-      map.set(String(p.id), p);
+  const invoiceProductMap = useMemo(() => {
+    const map = new Map<number, (typeof invoiceProductOptions)[number]>();
+    invoiceProductOptions.forEach((p) => {
+      map.set(p.product_id, p);
     });
     return map;
-  }, [products]);
+  }, [invoiceProductOptions]);
 
   useEffect(() => {
     if (singlePurchaseRes?.data) {
@@ -156,10 +190,12 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
                   .includes(input.toLowerCase())
               }
               options={
-                purchaseListRes?.data?.map((p) => ({
-                  label: `${p.purchase_number} - ${p.supplier_name} (৳${p.grand_total})`,
-                  value: p.id,
-                })) || []
+                purchaseListRes?.data
+                  ?.filter((p) => p.status === 'RECEIVED' || p.status === 'PARTIALLY_RECEIVED')
+                  ?.map((p) => ({
+                    label: `${p.purchase_number} - ${p.supplier_name} (৳${p.grand_total})`,
+                    value: p.id,
+                  })) || []
               }
             />
           </Form.Item>
@@ -169,6 +205,7 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
           name='supplier_id'
           label='Supplier'
           required
+          disabled
           md={12}
           lg={8}
         />
@@ -176,6 +213,7 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
           <Col xs={24} sm={12} md={12} lg={8}>
             <Form.Item label='Return Destination' style={{ marginBottom: 16 }}>
               <Select
+                disabled
                 value={destinationType}
                 onChange={(val: 'WAREHOUSE' | 'BRANCH') => {
                   setDestinationType(val);
@@ -197,6 +235,7 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
           <SelectBranch
             name='branch_id'
             label='Return Branch'
+            disabled
             md={12}
             lg={8}
           />
@@ -205,6 +244,7 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
           <SelectWarehouse
             name='warehouse_id'
             label='Return Warehouse'
+            disabled
             md={12}
             lg={8}
           />
@@ -240,17 +280,39 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {fields.map(({ key, name, ...restField }) => {
               const currentItem = items[name];
-              const selectedProd = currentItem?.product_id
-                ? productMap.get(currentItem.product_id)
+              const selectedProdId = currentItem?.product_id
+                ? Number(currentItem.product_id)
                 : undefined;
-              const hasVariants = Boolean(
-                selectedProd?.has_variants ||
-                (selectedProd?.variants && selectedProd.variants.length > 0),
-              );
+              const selectedProd = selectedProdId
+                ? invoiceProductMap.get(selectedProdId)
+                : undefined;
               const variantList = selectedProd?.variants || [];
+              const hasVariants = variantList.length > 0;
+              const matchedInvoiceItem = invoiceItems.find(
+                (it) =>
+                  it.product_id === selectedProdId &&
+                  (!hasVariants ||
+                    Number(it.variant_id || 0) === Number(currentItem?.variant_id || 0)),
+              );
+              const maxReturnQty = matchedInvoiceItem
+                ? Math.max(
+                    0,
+                    Number(matchedInvoiceItem.quantity || 0) -
+                      Number(matchedInvoiceItem.returned_quantity || 0),
+                  )
+                : undefined;
               const lineTotal =
                 Number(currentItem?.quantity || 0) *
                 Number(currentItem?.unit_cost || 0);
+
+              const otherItems = items.filter((_, idx) => idx !== name);
+              const isOptionDisabled = (prodId: number, varId?: number) => {
+                return otherItems.some(
+                  (it) =>
+                    Number(it?.product_id || 0) === prodId &&
+                    Number(it?.variant_id || 0) === Number(varId || 0),
+                );
+              };
 
               return (
                 <Card
@@ -269,26 +331,129 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
                       md={hasVariants ? 8 : 10}
                       lg={hasVariants ? 8 : 10}
                     >
-                      <SelectProduct
+                      <Form.Item
                         {...restField}
                         name={[name, 'product_id']}
                         label='Product'
-                        required
-                        md={24}
-                        lg={24}
-                      />
+                        rules={[
+                          { required: true, message: 'Please select product' },
+                          {
+                            validator: async (_, value) => {
+                              if (!value) return;
+                              const prodInfo = invoiceProductMap.get(Number(value));
+                              const rowHasVariants = (prodInfo?.variants?.length || 0) > 0;
+                              if (!rowHasVariants && isOptionDisabled(Number(value))) {
+                                throw new Error('This product is already added');
+                              }
+                            },
+                          },
+                        ]}
+                      >
+                        <Select
+                          showSearch
+                          disabled={!selectedPurchaseId}
+                          loading={isSinglePurchaseLoading}
+                          placeholder={
+                            selectedPurchaseId
+                              ? 'Select product from invoice'
+                              : 'Select purchase invoice first'
+                          }
+                          filterOption={(input, option) =>
+                            (option?.label ?? '')
+                              .toString()
+                              .toLowerCase()
+                              .includes(input.toLowerCase())
+                          }
+                          options={invoiceProductOptions.map((p) => {
+                            const allVariantsUsed =
+                              p.variants.length > 0
+                                ? p.variants.every((v) => isOptionDisabled(p.product_id, v.id))
+                                : isOptionDisabled(p.product_id);
+                            return {
+                              label: p.label,
+                              value: p.product_id,
+                              disabled: allVariantsUsed,
+                            };
+                          })}
+                          onChange={(val: number) => {
+                            const prodInfo = invoiceProductMap.get(val);
+                            const availableVariant =
+                              prodInfo?.variants?.find((v) => !isOptionDisabled(val, v.id)) ||
+                              prodInfo?.variants?.[0];
+                            const matched = invoiceItems.find(
+                              (it) =>
+                                it.product_id === val &&
+                                (!availableVariant || it.variant_id === availableVariant.id),
+                            );
+                            const nextItems = [...(form.getFieldValue('items') || [])];
+                            nextItems[name] = {
+                              ...nextItems[name],
+                              product_id: val,
+                              variant_id: availableVariant ? availableVariant.id : undefined,
+                              purchase_item_id: matched?.id,
+                              unit_id: matched?.unit_id,
+                              unit_name: matched?.unit_name,
+                              unit_cost: matched
+                                ? Number(matched.unit_cost || matched.purchase_price || 0)
+                                : 0,
+                              quantity: 1,
+                            };
+                            form.setFieldValue('items', nextItems);
+                          }}
+                        />
+                      </Form.Item>
                     </Col>
 
                     {hasVariants && (
                       <Col xs={24} sm={12} md={5} lg={5}>
-                        <SelectVariant
+                        <Form.Item
                           {...restField}
                           name={[name, 'variant_id']}
                           label='Variant'
-                          variants={variantList}
-                          md={24}
-                          lg={24}
-                        />
+                          rules={[
+                            { required: true, message: 'Please select variant' },
+                            {
+                              validator: async (_, value) => {
+                                if (!value || !selectedProdId) return;
+                                if (isOptionDisabled(selectedProdId, Number(value))) {
+                                  throw new Error('This variant is already added');
+                                }
+                              },
+                            },
+                          ]}
+                        >
+                          <Select
+                            showSearch
+                            placeholder='Select variant'
+                            options={variantList.map((v) => ({
+                              label: v.sku ? `${v.name} (${v.sku})` : v.name,
+                              value: v.id,
+                              disabled: selectedProdId
+                                ? isOptionDisabled(selectedProdId, v.id)
+                                : false,
+                            }))}
+                            onChange={(val: number) => {
+                              const matched = invoiceItems.find(
+                                (it) =>
+                                  it.product_id === selectedProdId &&
+                                  it.variant_id === val,
+                              );
+                              const nextItems = [...(form.getFieldValue('items') || [])];
+                              nextItems[name] = {
+                                ...nextItems[name],
+                                variant_id: val,
+                                purchase_item_id: matched?.id,
+                                unit_id: matched?.unit_id,
+                                unit_name: matched?.unit_name,
+                                unit_cost: matched
+                                  ? Number(matched.unit_cost || matched.purchase_price || 0)
+                                  : 0,
+                                quantity: 1,
+                              };
+                              form.setFieldValue('items', nextItems);
+                            }}
+                          />
+                        </Form.Item>
                       </Col>
                     )}
 
@@ -301,9 +466,34 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
                       <FormInputNumber
                         {...restField}
                         name={[name, 'quantity']}
-                        label='Return Qty'
-                        min={1}
+                        label={
+                          maxReturnQty !== undefined
+                            ? `Return Qty (${matchedInvoiceItem?.unit_name || 'Unit'}, Rem: ${maxReturnQty})`
+                            : 'Return Qty'
+                        }
+                        min={0.001}
+                        step={0.5}
+                        precision={3}
                         required
+                        rules={[
+                          {
+                            validator: (_: unknown, val: number) => {
+                              if (
+                                maxReturnQty !== undefined &&
+                                val !== undefined &&
+                                val !== null &&
+                                Number(val) > maxReturnQty
+                              ) {
+                                return Promise.reject(
+                                  new Error(
+                                    `Return quantity cannot exceed remaining returnable quantity (${maxReturnQty})`,
+                                  ),
+                                );
+                              }
+                              return Promise.resolve();
+                            },
+                          },
+                        ]}
                         md={24}
                         lg={24}
                       />
@@ -381,6 +571,7 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
 
             <Button
               type='dashed'
+              disabled={!selectedPurchaseId || fields.length >= invoiceItems.length}
               onClick={() =>
                 add({
                   product_id: undefined,
@@ -410,14 +601,38 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
           placeholder='0.00'
           min={0}
           precision={2}
+          rules={[
+            {
+              validator: (_: unknown, val: number) => {
+                if (
+                  val !== undefined &&
+                  val !== null &&
+                  Number(val) > totalReturnAmount
+                ) {
+                  return Promise.reject(
+                    new Error(
+                      `Refund amount cannot exceed total return value of ৳${totalReturnAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+                    ),
+                  );
+                }
+                return Promise.resolve();
+              },
+            },
+          ]}
           md={12}
           lg={8}
         />
-        <SelectAccount
-          name='payment_account_id'
-          label='Refund Deposit Account'
-          md={12}
-          lg={8}
+        <PaymentMethodWithAccount
+          form={form}
+          methodName='payment_method'
+          methodLabel='Payment Type'
+          accountName='payment_account_id'
+          accountLabel='Refund Deposit Account'
+          required={refundAmount > 0}
+          methodMd={12}
+          methodLg={8}
+          accountMd={12}
+          accountLg={8}
         />
         <FormInputTextArea
           name='reason'
