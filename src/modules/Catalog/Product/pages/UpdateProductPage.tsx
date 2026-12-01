@@ -1,4 +1,4 @@
-import { Form, Spin } from 'antd';
+import { Button, Form, Result, Spin } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -6,6 +6,7 @@ import {
   useGetSingleProductQuery,
   useUpdateProductMutation,
 } from '../api/productEndpoints';
+import useCheckPermission from '../../../../common/hooks/useCheckPermission';
 import {
   toUploadFileList,
   cleanImageKey,
@@ -16,10 +17,13 @@ import { buildProductFormData } from '../utils/productPayload';
 import type { ICreateProduct, IProductImage } from '../types/productTypes';
 
 const UpdateProductPage = () => {
+  const { can_update } = useCheckPermission('PRODUCT');
   const { id } = useParams<{ id: string }>();
   const [form] = Form.useForm<ICreateProduct>();
   const navigate = useNavigate();
-  const { data, isLoading: isFetching } = useGetSingleProductQuery(id || '');
+  const { data, isLoading: isFetching } = useGetSingleProductQuery(id || '', {
+    skip: !can_update || !id,
+  });
   const [updateProduct, { isLoading }] = useUpdateProductMutation();
 
   useEffect(() => {
@@ -129,6 +133,7 @@ const UpdateProductPage = () => {
                 ? Number(v.special_price)
                 : undefined,
             image_url: v.image_url,
+            upload_image: v.image_url ? toUploadFileList([v.image_url]) : [],
             is_active: v.is_active !== undefined ? Boolean(v.is_active) : true,
             attributes_json: v.attributes_json || {},
           })) || [],
@@ -224,7 +229,9 @@ const UpdateProductPage = () => {
       ...existingGallery,
     ];
 
-    const formData = buildProductFormData(values, existingImages);
+    const formData = buildProductFormData(values, existingImages, {
+      editMode: true,
+    });
 
     updateProduct({ body: formData, id })
       .unwrap()
@@ -232,6 +239,21 @@ const UpdateProductPage = () => {
         navigate('/catalog/products');
       });
   };
+
+  if (!can_update) {
+    return (
+      <Result
+        status='403'
+        title='403'
+        subTitle='You do not have permission to update products.'
+        extra={
+          <Button type='primary' onClick={() => navigate('/catalog/products')}>
+            Back to Products
+          </Button>
+        }
+      />
+    );
+  }
 
   if (isFetching) {
     return (

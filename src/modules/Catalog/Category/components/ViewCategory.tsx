@@ -26,10 +26,9 @@ const ViewCategory = ({ id }: Props) => {
   return (
     <Card className='modal-container'>
       <Descriptions bordered column={2}>
-        <Descriptions.Item label='Category Name' span={2}>
+        <Descriptions.Item label='Category Name'>
           <strong>{category.name}</strong>
         </Descriptions.Item>
-        <Descriptions.Item label='Slug'>{category.slug}</Descriptions.Item>
         <Descriptions.Item label='Parent Category'>
           {category.parent_name || 'Root Category'}
         </Descriptions.Item>
@@ -56,8 +55,11 @@ const ViewCategory = ({ id }: Props) => {
             style={{ objectFit: 'cover', borderRadius: 8 }}
           />
         </Descriptions.Item>
-        <Descriptions.Item label='Created At' span={2}>
+        <Descriptions.Item label='Created At'>
           {category.created_at ? dateAndTimeFormat(category.created_at) : 'N/A'}
+        </Descriptions.Item>
+        <Descriptions.Item label='Updated At'>
+          {category.updated_at ? dateAndTimeFormat(category.updated_at) : 'N/A'}
         </Descriptions.Item>
         <Descriptions.Item label='Default Variant Attributes' span={2}>
           {category.attributes?.length ? (
@@ -67,6 +69,15 @@ const ViewCategory = ({ id }: Props) => {
                   {attr.name} ({attr.type})
                 </Tag>
               ))}
+            </Space>
+          ) : category.inherited_attributes?.length ? (
+            <Space wrap size={4}>
+              {category.inherited_attributes.map((attr) => (
+                <Tag key={attr.id} color='geekblue'>
+                  {attr.name} ({attr.type})
+                </Tag>
+              ))}
+              <Tag color='blue'>Inherited from Parent</Tag>
             </Space>
           ) : (
             'None'

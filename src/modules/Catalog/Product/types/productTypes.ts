@@ -22,7 +22,9 @@ export interface IProductVariant {
   wholesale_price?: number;
   min_selling_price?: number;
   special_price?: number;
-  image_url?: string;
+  image_url?: string | null;
+  image_field?: string | null;
+  upload_image?: UploadFile[];
   attributes_json?: Record<string, unknown>;
   is_active?: boolean;
   stock_quantity?: number;
@@ -31,6 +33,8 @@ export interface IProductVariant {
 export interface IProductBarcode {
   id?: number | string;
   variant_id?: number | string | null;
+  variant_sku?: string | null;
+  variant_name?: string | null;
   unit_id?: number | string | null;
   unit_name?: string;
   unit_code?: string;
@@ -42,6 +46,8 @@ export interface IProductBarcode {
 export interface IProductUnit {
   id?: number | string;
   variant_id?: number | string | null;
+  variant_sku?: string | null;
+  variant_name?: string | null;
   unit_id: number | string;
   unit_name?: string;
   unit_code?: string;
@@ -64,6 +70,8 @@ export interface IProductUnit {
 export interface IProductPriceTier {
   id?: number | string;
   variant_id?: number | string | null;
+  variant_sku?: string | null;
+  variant_name?: string | null;
   unit_id: number | string;
   unit_name?: string;
   unit_code?: string;
@@ -85,7 +93,6 @@ export interface IProductComboItem {
 
 export interface ICreateProduct {
   title: string;
-  slug?: string;
   short_code?: string;
   product_type?: 'STANDARD' | 'SERVICE' | 'COMBO';
   tracking_type?: 'NONE' | 'SERIAL' | 'BATCH';
@@ -127,7 +134,6 @@ export interface ICreateProduct {
 export interface IProductList {
   id: number | string;
   title: string;
-  slug: string;
   short_code?: string;
   product_type?: 'STANDARD' | 'SERVICE' | 'COMBO';
   tracking_type?: 'NONE' | 'SERIAL' | 'BATCH';
@@ -168,7 +174,48 @@ export interface IProductList {
   updated_at?: string;
 }
 
+export interface IProductLocationStock {
+  id: number;
+  branch_id?: number | null;
+  branch_name?: string | null;
+  warehouse_id: number;
+  warehouse_name: string;
+  warehouse_code: string;
+  variant_id?: number | null;
+  variant_name?: string | null;
+  variant_sku?: string | null;
+  quantity_on_hand: number;
+  quantity_reserved: number;
+  safety_stock: number;
+  bin_location?: string | null;
+  updated_at: string;
+}
+
+export interface IProductStockLog {
+  id: number;
+  branch_id?: number | null;
+  branch_name?: string | null;
+  warehouse_id?: number | null;
+  warehouse_name?: string | null;
+  transaction_type: string;
+  quantity_change: number;
+  previous_quantity: number;
+  new_quantity: number;
+  reference_type?: string | null;
+  reference_id?: string | null;
+  notes?: string | null;
+  created_by_name?: string | null;
+  created_at: string;
+}
+
+export interface IBulkUpdateProductStatusPayload {
+  ids: Array<number | string>;
+  status?: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+  is_pos_favorite?: boolean;
+}
+
 export interface IViewProduct extends IProductList {
+  min_selling_price?: number;
   short_description?: string;
   description?: string;
   images?: IProductImage[];
@@ -177,6 +224,8 @@ export interface IViewProduct extends IProductList {
   combo_items?: IProductComboItem[];
   product_units?: IProductUnit[];
   price_tiers?: IProductPriceTier[];
+  location_stocks?: IProductLocationStock[];
+  recent_stock_logs?: IProductStockLog[];
 }
 
 export type IProductQuery = Partial<{
@@ -201,6 +250,8 @@ export interface IPOSBarcodeMatch {
   base_price: number;
   purchase_price?: number;
   special_price?: number;
+  special_price_start?: string;
+  special_price_end?: string;
   has_variants?: boolean;
   variant_id?: number | null;
   variant_name?: string | null;

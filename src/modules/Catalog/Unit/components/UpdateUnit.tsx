@@ -32,6 +32,7 @@ const UpdateUnit = ({ id }: Props) => {
       id,
       body: {
         ...values,
+        name: values.name.trim(),
         code: values.code.trim().toUpperCase(),
         allow_decimal: Boolean(values.allow_decimal),
       },

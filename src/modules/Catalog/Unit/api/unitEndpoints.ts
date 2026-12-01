@@ -4,6 +4,7 @@ import type { Response } from '../../../../common/types/common.type';
 import type {
   ICreateUnit,
   IUnitList,
+  IUnitMutationData,
   IUnitQuery,
   IViewUnit,
 } from '../types/unitTypes';
@@ -23,7 +24,7 @@ const unitEndpoints = api.injectEndpoints({
       }),
       providesTags: () => [CREATE_TAG('UNIT')],
     }),
-    createUnit: build.mutation<Response<string>, ICreateUnit>({
+    createUnit: build.mutation<Response<IUnitMutationData>, ICreateUnit>({
       query: (body) => ({
         url: '/admin/units',
         method: 'POST',
@@ -32,7 +33,7 @@ const unitEndpoints = api.injectEndpoints({
       invalidatesTags: () => [CREATE_TAG('UNIT')],
     }),
     updateUnit: build.mutation<
-      Response<string>,
+      Response<IUnitMutationData>,
       { body: ICreateUnit; id: string | number }
     >({
       query: ({ body, id }) => ({
@@ -40,14 +41,14 @@ const unitEndpoints = api.injectEndpoints({
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: () => [CREATE_TAG('UNIT')],
+      invalidatesTags: () => [CREATE_TAG('UNIT'), CREATE_TAG('PRODUCT')],
     }),
     deleteUnit: build.mutation<Response<string>, string | number>({
       query: (id) => ({
         url: `/admin/units/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: () => [CREATE_TAG('UNIT')],
+      invalidatesTags: () => [CREATE_TAG('UNIT'), CREATE_TAG('PRODUCT')],
     }),
   }),
 });

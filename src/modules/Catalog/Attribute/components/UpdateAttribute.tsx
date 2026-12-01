@@ -31,7 +31,15 @@ const UpdateAttribute = ({ id }: Props) => {
       id,
       body: {
         ...values,
-        values: (values.values || []).filter((v) => v.value?.trim()),
+        values: (values.values || [])
+          .filter((v) => v.value?.trim())
+          .map((v) => ({
+            ...v,
+            id: v.id ? Number(v.id) : undefined,
+            value: v.value.trim(),
+            color_code:
+              values.type === 'COLOR' ? v.color_code?.trim() || null : null,
+          })),
       },
     });
   };

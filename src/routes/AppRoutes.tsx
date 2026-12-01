@@ -49,6 +49,7 @@ import AttributeList from '../modules/Catalog/Attribute/pages/AttributeList';
 import ProductList from '../modules/Catalog/Product/pages/ProductList';
 import CreateProductPage from '../modules/Catalog/Product/pages/CreateProductPage';
 import UpdateProductPage from '../modules/Catalog/Product/pages/UpdateProductPage';
+import ViewProductPage from '../modules/Catalog/Product/pages/ViewProductPage';
 import CustomerList from '../modules/Customer/pages/CustomerList';
 import StockList from '../modules/Inventory/Stock/pages/StockList';
 import StockAdjustList from '../modules/Inventory/StockAdjust/pages/StockAdjustList';
@@ -415,6 +416,12 @@ export const AppRoutes: IAppRoutes[] = [
   {
     path: '/catalog/products/edit/:id',
     element: <UpdateProductPage />,
+    name: 'PRODUCT',
+    isGuarded: true,
+  },
+  {
+    path: '/catalog/products/view/:id',
+    element: <ViewProductPage />,
     name: 'PRODUCT',
     isGuarded: true,
   },

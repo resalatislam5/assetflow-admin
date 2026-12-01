@@ -1,4 +1,4 @@
-import { Col, Form, Row, Select, type FormInstance } from 'antd';
+import { Form, Row, type FormInstance } from 'antd';
 import {
   FormFileUpload,
   FormInputNumber,
@@ -7,8 +7,8 @@ import {
   FormInputTextArea,
 } from '../../../../common/Form/FormIInput';
 import {
+  SelectAttribute,
   TreeSelectCategory,
-  useGetAttributeSelectQuery,
 } from '../../../../common/SelectWithApi';
 import FromSubmit from '../../../../common/Button/FromSubmit';
 import type { ICreateCategory } from '../types/categoryTypes';
@@ -28,9 +28,6 @@ const CategoryInputs = ({
   editMode,
   excludeId,
 }: Props) => {
-  const { data: attributeData, isLoading: isAttrLoading } =
-    useGetAttributeSelectQuery();
-
   return (
     <Form<ICreateCategory>
       form={form}
@@ -44,7 +41,10 @@ const CategoryInputs = ({
           label='Category Name'
           placeholder='Enter category name'
           required
-          rules={[{ max: 150, message: 'Category name must be 150 characters or less' }]}
+          rules={[
+            { whitespace: true, message: 'Category name cannot be empty' },
+            { max: 150, message: 'Category name must be 150 characters or less' },
+          ]}
           md={12}
         />
         <TreeSelectCategory
@@ -60,35 +60,26 @@ const CategoryInputs = ({
           label='Display Order'
           placeholder='0'
           min={0}
+          precision={0}
           md={12}
         />
         <FormInputSelect
           name='status'
           label='Status'
+          allowClear={false}
           md={12}
           options={[
             { label: 'ACTIVE', value: 'ACTIVE' },
             { label: 'INACTIVE', value: 'INACTIVE' },
           ]}
         />
-        <Col xs={24} md={24}>
-          <Form.Item
-            name='attribute_ids'
-            label='Default Variant Attributes'
-          >
-            <Select
-              mode='multiple'
-              allowClear
-              loading={isAttrLoading}
-              placeholder='Select default attributes for products in this category (e.g. Color, Size)'
-              optionFilterProp='label'
-              options={(attributeData?.data || []).map((attr) => ({
-                label: `${attr.name} (${attr.type})`,
-                value: Number(attr.id),
-              }))}
-            />
-          </Form.Item>
-        </Col>
+        <SelectAttribute
+          name='attribute_ids'
+          label='Default Variant Attributes'
+          placeholder='Select default attributes for products in this category (e.g. Color, Size)'
+          md={24}
+          lg={24}
+        />
         <FormInputTextArea
           name='description'
           label='Description'

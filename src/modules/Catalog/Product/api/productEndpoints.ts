@@ -4,6 +4,7 @@ import type { Response } from '../../../../common/types/common.type';
 import type {
   IBulkImportProductPayload,
   IBulkImportResult,
+  IBulkUpdateProductStatusPayload,
   ICreateProduct,
   IPOSBarcodeMatch,
   IProductList,
@@ -48,6 +49,17 @@ const productEndpoints = api.injectEndpoints({
         method: 'POST',
         body,
       }),
+      invalidatesTags: () => [CREATE_TAG('PRODUCT'), CREATE_TAG('CATEGORY'), CREATE_TAG('BRAND')],
+    }),
+    bulkUpdateProductStatus: build.mutation<
+      Response<{ updated_count: number; ids: number[] }>,
+      IBulkUpdateProductStatusPayload
+    >({
+      query: (body) => ({
+        url: '/admin/products/bulk-status',
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: () => [CREATE_TAG('PRODUCT')],
     }),
     updateProduct: build.mutation<
@@ -73,10 +85,13 @@ const productEndpoints = api.injectEndpoints({
 
 export const {
   useGetProductListQuery,
+  useLazyGetProductListQuery,
   useGetSingleProductQuery,
+  useLazyGetSingleProductQuery,
   useLazyLookupProductByBarcodeQuery,
   useCreateProductMutation,
   useBulkImportProductsMutation,
+  useBulkUpdateProductStatusMutation,
   useUpdateProductMutation,
   useDeleteProductMutation,
 } = productEndpoints;

@@ -77,12 +77,7 @@ const BrandList = () => {
             dataIndex: 'name',
             key: 'name',
             title: 'Brand Name',
-            render: (text: string, record: IBrandList) => (
-              <div>
-                <strong>{text}</strong>
-                <div style={{ fontSize: 12, color: '#8c8c8c' }}>{record.slug}</div>
-              </div>
-            ),
+            render: (text: string) => <strong>{text}</strong>,
           },
           {
             dataIndex: 'website',
@@ -90,7 +85,11 @@ const BrandList = () => {
             title: 'Website',
             render: (website: string) =>
               website ? (
-                <Typography.Link href={website} target='_blank'>
+                <Typography.Link
+                  href={website}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                >
                   {website}
                 </Typography.Link>
               ) : (

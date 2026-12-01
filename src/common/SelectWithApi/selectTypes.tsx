@@ -16,18 +16,21 @@ export type ICategorySelect = {
   name: string;
   parent_id?: string | number;
   attribute_ids?: number[];
+  effective_attribute_ids?: number[];
+  inherited_from_parent?: boolean;
 };
 
 export type ICategoryTreeNode = {
   id: number | string;
   parent_id?: number | string | null;
   name: string;
-  slug: string;
   image?: string;
   display_order?: number;
   is_active?: boolean;
   status?: 'ACTIVE' | 'INACTIVE';
   attribute_ids?: number[];
+  effective_attribute_ids?: number[];
+  inherited_from_parent?: boolean;
   children?: ICategoryTreeNode[];
 };
 
@@ -48,7 +51,6 @@ export type IAttributeValueSelect = {
 export type IAttributeSelect = {
   id: number | string;
   name: string;
-  slug: string;
   type: 'SELECT' | 'RADIO' | 'TEXT' | 'COLOR';
   values?: IAttributeValueSelect[];
 };

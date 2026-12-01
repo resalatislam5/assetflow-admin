@@ -9,10 +9,17 @@ export interface ICreateBrand {
   status?: 'ACTIVE' | 'INACTIVE';
 }
 
+export interface IBrandSummary {
+  total_products: number;
+  total_stock_qty: number;
+  total_stock_value: number;
+  total_sold_qty: number;
+  total_sales_amount: number;
+}
+
 export interface IBrandList {
   id: number | string;
   name: string;
-  slug: string;
   logo?: string;
   website?: string;
   description?: string;
@@ -22,10 +29,13 @@ export interface IBrandList {
   updated_at?: string;
 }
 
-export type IViewBrand = IBrandList;
+export interface IViewBrand extends IBrandList {
+  summary?: IBrandSummary;
+}
 
 export type IBrandQuery = Partial<{
   limit: number;
+  skip: number;
   page: number;
   search: string;
   status: 'ACTIVE' | 'INACTIVE';

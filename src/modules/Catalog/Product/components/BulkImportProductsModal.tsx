@@ -1,13 +1,28 @@
 import { DownloadOutlined, InboxOutlined } from '@ant-design/icons';
-import { Button, Space, Table, Tag, Typography, Upload, message } from 'antd';
-import { useState } from 'react';
+import { Alert, Button, Space, Table, Tag, Tooltip, Typography, Upload, message } from 'antd';
+import { useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { useBulkImportProductsMutation } from '../api/productEndpoints';
 import type { IBulkImportProductRow } from '../types/productTypes';
 
+interface IBulkImportPreviewRow extends IBulkImportProductRow {
+  rowErrors: string[];
+}
+
+const VALID_PRODUCT_TYPES = new Set(['STANDARD', 'SERVICE', 'COMBO']);
+const VALID_TRACKING_TYPES = new Set(['NONE', 'SERIAL', 'BATCH']);
+const VALID_TAX_TYPES = new Set(['INCLUSIVE', 'EXCLUSIVE']);
+const VALID_STATUSES = new Set(['DRAFT', 'ACTIVE', 'ARCHIVED']);
+
 const BulkImportProductsModal = () => {
-  const [rows, setRows] = useState<IBulkImportProductRow[]>([]);
+  const [rows, setRows] = useState<IBulkImportPreviewRow[]>([]);
   const [bulkImportProducts, { isLoading }] = useBulkImportProductsMutation();
+
+  const invalidRowsCount = useMemo(
+    () => rows.filter((r) => r.rowErrors.length > 0).length,
+    [rows],
+  );
+  const exceedsRowLimit = rows.length > 500;
 
   const handleDownloadSample = () => {
     const sampleRows = [
@@ -45,39 +60,113 @@ const BulkImportProductsModal = () => {
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet);
 
-      const parsed: IBulkImportProductRow[] = rawRows
+      const parsed: IBulkImportPreviewRow[] = rawRows
         .filter((r) => String(r.title || '').trim().length > 0)
-        .map((r) => ({
-          title: String(r.title || '').trim(),
-          sku: r.sku ? String(r.sku).trim() : undefined,
-          barcode: r.barcode ? String(r.barcode).trim() : undefined,
-          short_code: r.short_code ? String(r.short_code).trim() : undefined,
-          category_name: r.category_name
-            ? String(r.category_name).trim()
-            : undefined,
-          brand_name: r.brand_name ? String(r.brand_name).trim() : undefined,
-          unit_code: r.unit_code ? String(r.unit_code).trim() : undefined,
-          product_type:
-            r.product_type === 'SERVICE' || r.product_type === 'COMBO'
-              ? r.product_type
-              : 'STANDARD',
-          tracking_type:
-            r.tracking_type === 'SERIAL' || r.tracking_type === 'BATCH'
-              ? r.tracking_type
-              : 'NONE',
-          purchase_price: Number(r.purchase_price || 0),
-          base_price: Number(r.base_price || 0),
-          mrp: Number(r.mrp || 0),
-          wholesale_price: Number(r.wholesale_price || 0),
-          min_selling_price: Number(r.min_selling_price || 0),
-          vat_rate: Number(r.vat_rate || 0),
-          tax_type: r.tax_type === 'EXCLUSIVE' ? 'EXCLUSIVE' : 'INCLUSIVE',
-          alert_quantity: Number(r.alert_quantity ?? 5),
-          status:
-            r.status === 'DRAFT' || r.status === 'ARCHIVED'
-              ? r.status
-              : 'ACTIVE',
-        }));
+        .map((r) => {
+          const rowErrors: string[] = [];
+          const title = String(r.title || '').trim();
+          if (title.length > 255) {
+            rowErrors.push('Title exceeds 255 chars');
+          }
+
+          const rawType = r.product_type
+            ? String(r.product_type).trim().toUpperCase()
+            : 'STANDARD';
+          if (!VALID_PRODUCT_TYPES.has(rawType)) {
+            rowErrors.push(`Invalid product_type "${rawType}"`);
+          }
+
+          const rawTracking = r.tracking_type
+            ? String(r.tracking_type).trim().toUpperCase()
+            : 'NONE';
+          if (!VALID_TRACKING_TYPES.has(rawTracking)) {
+            rowErrors.push(`Invalid tracking_type "${rawTracking}"`);
+          }
+
+          const rawTaxType = r.tax_type
+            ? String(r.tax_type).trim().toUpperCase()
+            : 'INCLUSIVE';
+          if (!VALID_TAX_TYPES.has(rawTaxType)) {
+            rowErrors.push(`Invalid tax_type "${rawTaxType}"`);
+          }
+
+          const rawStatus = r.status
+            ? String(r.status).trim().toUpperCase()
+            : 'ACTIVE';
+          if (!VALID_STATUSES.has(rawStatus)) {
+            rowErrors.push(`Invalid status "${rawStatus}"`);
+          }
+
+          const basePriceRaw = r.base_price;
+          const basePrice = Number(basePriceRaw);
+          if (
+            basePriceRaw === undefined ||
+            basePriceRaw === null ||
+            String(basePriceRaw).trim() === '' ||
+            Number.isNaN(basePrice) ||
+            basePrice < 0
+          ) {
+            rowErrors.push('base_price must be >= 0');
+          }
+
+          const purchasePrice = Number(r.purchase_price || 0);
+          if (Number.isNaN(purchasePrice) || purchasePrice < 0) {
+            rowErrors.push('purchase_price must be >= 0');
+          }
+
+          const mrp = Number(r.mrp || 0);
+          const wholesalePrice = Number(r.wholesale_price || 0);
+          const minSellingPrice = Number(r.min_selling_price || 0);
+          if (mrp < 0 || wholesalePrice < 0 || minSellingPrice < 0) {
+            rowErrors.push('Prices cannot be negative');
+          }
+
+          const vatRate = Number(r.vat_rate || 0);
+          if (Number.isNaN(vatRate) || vatRate < 0 || vatRate > 100) {
+            rowErrors.push('vat_rate must be 0–100');
+          }
+
+          const alertQty = Number(r.alert_quantity ?? 5);
+          if (
+            Number.isNaN(alertQty) ||
+            alertQty < 0 ||
+            !Number.isInteger(alertQty)
+          ) {
+            rowErrors.push('alert_quantity must be an integer >= 0');
+          }
+
+          return {
+            title,
+            sku: r.sku ? String(r.sku).trim() : undefined,
+            barcode: r.barcode ? String(r.barcode).trim() : undefined,
+            short_code: r.short_code ? String(r.short_code).trim() : undefined,
+            category_name: r.category_name
+              ? String(r.category_name).trim()
+              : undefined,
+            brand_name: r.brand_name ? String(r.brand_name).trim() : undefined,
+            unit_code: r.unit_code ? String(r.unit_code).trim() : undefined,
+            product_type: (VALID_PRODUCT_TYPES.has(rawType)
+              ? rawType
+              : 'STANDARD') as IBulkImportProductRow['product_type'],
+            tracking_type: (VALID_TRACKING_TYPES.has(rawTracking)
+              ? rawTracking
+              : 'NONE') as IBulkImportProductRow['tracking_type'],
+            purchase_price: Number.isNaN(purchasePrice) ? 0 : purchasePrice,
+            base_price: Number.isNaN(basePrice) ? 0 : basePrice,
+            mrp: Number.isNaN(mrp) ? 0 : mrp,
+            wholesale_price: Number.isNaN(wholesalePrice) ? 0 : wholesalePrice,
+            min_selling_price: Number.isNaN(minSellingPrice) ? 0 : minSellingPrice,
+            vat_rate: Number.isNaN(vatRate) ? 0 : vatRate,
+            tax_type: (VALID_TAX_TYPES.has(rawTaxType)
+              ? rawTaxType
+              : 'INCLUSIVE') as IBulkImportProductRow['tax_type'],
+            alert_quantity: Number.isNaN(alertQty) ? 5 : alertQty,
+            status: (VALID_STATUSES.has(rawStatus)
+              ? rawStatus
+              : 'ACTIVE') as IBulkImportProductRow['status'],
+            rowErrors,
+          };
+        });
 
       if (parsed.length === 0) {
         message.warning('No valid product rows found in the uploaded file.');
@@ -92,15 +181,22 @@ const BulkImportProductsModal = () => {
   };
 
   const handleImport = () => {
-    if (rows.length === 0) return;
-    bulkImportProducts({ items: rows });
+    if (rows.length === 0 || invalidRowsCount > 0 || exceedsRowLimit) return;
+    const items: IBulkImportProductRow[] = rows.map(
+      ({ rowErrors: _errs, ...cleanRow }) => cleanRow,
+    );
+    bulkImportProducts({ items })
+      .unwrap()
+      .then(() => {
+        setRows([]);
+      });
   };
 
   return (
     <Space direction='vertical' size={16} style={{ width: '100%' }}>
       <Space style={{ justifyContent: 'space-between', width: '100%' }} wrap>
         <Typography.Text type='secondary'>
-          Upload an Excel (.xlsx, .xls) or CSV file with up to 500 product rows.
+          Upload an Excel (.xlsx, .xls) or CSV file with up to 500 product rows. Missing categories/brands are created automatically; unit codes must match existing units.
         </Typography.Text>
         <Button icon={<DownloadOutlined />} onClick={handleDownloadSample}>
           Download Sample Template
@@ -123,10 +219,24 @@ const BulkImportProductsModal = () => {
 
       {rows.length > 0 && (
         <>
+          {exceedsRowLimit && (
+            <Alert
+              type='error'
+              showIcon
+              message={`File contains ${rows.length} rows. Maximum 500 rows are allowed per import.`}
+            />
+          )}
+          {invalidRowsCount > 0 && (
+            <Alert
+              type='error'
+              showIcon
+              message={`${invalidRowsCount} row(s) have validation errors. Fix the spreadsheet and re-upload before importing.`}
+            />
+          )}
           <Typography.Text strong>
-            Preview ({rows.length} rows ready to import)
+            Preview ({rows.length} rows loaded)
           </Typography.Text>
-          <Table<IBulkImportProductRow>
+          <Table<IBulkImportPreviewRow>
             dataSource={rows}
             rowKey={(_, idx) => String(idx)}
             size='small'
@@ -134,6 +244,19 @@ const BulkImportProductsModal = () => {
             pagination={{ pageSize: 5 }}
             scroll={{ x: true }}
             columns={[
+              {
+                title: 'Validation',
+                key: 'rowErrors',
+                width: 110,
+                render: (_, r) =>
+                  r.rowErrors.length > 0 ? (
+                    <Tooltip title={r.rowErrors.join('; ')}>
+                      <Tag color='red'>Invalid ({r.rowErrors.length})</Tag>
+                    </Tooltip>
+                  ) : (
+                    <Tag color='green'>Valid</Tag>
+                  ),
+              },
               { title: 'Title', dataIndex: 'title', key: 'title' },
               { title: 'SKU', dataIndex: 'sku', key: 'sku', render: (v) => v || 'AUTO' },
               { title: 'Barcode', dataIndex: 'barcode', key: 'barcode', render: (v) => v || '—' },
@@ -157,6 +280,7 @@ const BulkImportProductsModal = () => {
           <Button
             type='primary'
             loading={isLoading}
+            disabled={invalidRowsCount > 0 || exceedsRowLimit}
             onClick={handleImport}
             block
           >

@@ -38,6 +38,12 @@ const UpdateBrand = ({ id }: Props) => {
       ...(hadInitialLogo && !hasCurrentLogo ? { remove_logo: true } : {}),
     };
     const formData = sanitizeFormData(payload, { fileKeys: ['logo'] });
+    if (!values.website?.trim()) {
+      formData.append('website', '');
+    }
+    if (!values.description?.trim()) {
+      formData.append('description', '');
+    }
 
     updateBrand({ body: formData, id });
   };

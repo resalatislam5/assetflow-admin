@@ -1,4 +1,5 @@
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -6,10 +7,13 @@ import {
   Empty,
   Flex,
   Form,
+  Image,
   Input,
   InputNumber,
   message,
+  Modal,
   Popover,
+  Radio,
   Row,
   Select,
   Space,
@@ -18,8 +22,10 @@ import {
   theme,
   Tooltip,
   Typography,
+  Upload,
   type FormInstance,
 } from 'antd';
+import type { RcFile, UploadChangeParam, UploadFile } from 'antd/es/upload';
 import {
   AppstoreOutlined,
   BarcodeOutlined,
@@ -33,9 +39,10 @@ import {
   SafetyCertificateOutlined,
   TagsOutlined,
   ThunderboltOutlined,
+  UploadOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FormFileUpload,
   FormInputDate,
@@ -65,6 +72,107 @@ import type {
   IProductVariant,
 } from '../types/productTypes';
 
+type VariantImageCellProps = {
+  value?: UploadFile[];
+  onChange?: (files: UploadFile[]) => void;
+  onClearExistingUrl?: () => void;
+};
+
+const VariantImageCell = ({
+  value,
+  onChange,
+  onClearExistingUrl,
+}: VariantImageCellProps) => {
+  const currentFile = value?.[0];
+  const originFile = currentFile?.originFileObj;
+  const [objectUrl, setObjectUrl] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!(originFile instanceof File)) {
+      setObjectUrl(undefined);
+      return;
+    }
+    const url = URL.createObjectURL(originFile);
+    setObjectUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [originFile]);
+
+  const previewSrc = objectUrl || currentFile?.url;
+
+  const handleBeforeUpload = (file: RcFile) => {
+    if (!file.type.startsWith('image/')) {
+      message.error('You can only upload image files!');
+      return Upload.LIST_IGNORE;
+    }
+    const sizeMB = file.size / 1024 / 1024;
+    if (sizeMB >= 2) {
+      message.error(
+        `Image must be smaller than 2MB! (Current size: ${sizeMB.toFixed(2)}MB)`,
+      );
+      return Upload.LIST_IGNORE;
+    }
+    return false;
+  };
+
+  const handleUploadChange = (info: UploadChangeParam<UploadFile>) => {
+    const nextList = info.fileList.slice(-1);
+    onChange?.(nextList);
+  };
+
+  if (currentFile && previewSrc) {
+    return (
+      <Flex align='center' gap={4}>
+        <Image
+          src={previewSrc}
+          alt={currentFile.name || 'Variant'}
+          width={36}
+          height={36}
+          style={{ objectFit: 'cover', borderRadius: 6, border: '1px solid #e5e7eb' }}
+        />
+        <Upload
+          accept='image/*'
+          maxCount={1}
+          showUploadList={false}
+          beforeUpload={handleBeforeUpload}
+          onChange={handleUploadChange}
+        >
+          <Tooltip title='Replace Image'>
+            <Button size='small' type='text' icon={<UploadOutlined />} />
+          </Tooltip>
+        </Upload>
+        <Tooltip title='Remove Image'>
+          <Button
+            size='small'
+            type='text'
+            danger
+            icon={<DeleteOutlined />}
+            onClick={() => {
+              onChange?.([]);
+              onClearExistingUrl?.();
+            }}
+          />
+        </Tooltip>
+      </Flex>
+    );
+  }
+
+  return (
+    <Upload
+      accept='image/*'
+      maxCount={1}
+      showUploadList={false}
+      beforeUpload={handleBeforeUpload}
+      onChange={handleUploadChange}
+    >
+      <Button size='small' icon={<UploadOutlined />}>
+        Upload
+      </Button>
+    </Upload>
+  );
+};
+
 type Props = {
   onFinish: (values: ICreateProduct) => void;
   loading: boolean;
@@ -80,6 +188,12 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
   const baseUnitId = Form.useWatch('unit_id', form);
   const watchedPurchasePrice = Number(Form.useWatch('purchase_price', form) || 0);
   const watchedBasePrice = Number(Form.useWatch('base_price', form) || 0);
+  const watchedMinSellingPrice = Number(Form.useWatch('min_selling_price', form) || 0);
+  const rawSpecialPrice = Form.useWatch('special_price', form);
+  const watchedSpecialPrice =
+    rawSpecialPrice !== undefined && rawSpecialPrice !== null && String(rawSpecialPrice) !== ''
+      ? Number(rawSpecialPrice)
+      : undefined;
   const watchedProductUnits = Form.useWatch('product_units', form) || [];
   const watchedVariants = Form.useWatch('variants', form) || [];
 
@@ -98,24 +212,65 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
     Record<string, string[]>
   >({});
   const [showAllAttributes, setShowAllAttributes] = useState<boolean>(false);
+  const prevVariantSkusRef = useRef<string[]>([]);
 
   const attributes = useMemo(() => attributeData?.data || [], [attributeData?.data]);
 
-  const categoryAttributeIds = useMemo(() => {
-    if (!selectedCategoryId || !categoryTreeData?.data?.length) return [];
+  const attributeNamesSet = useMemo(() => {
+    const set = new Set<string>();
+    attributes.forEach((a) => set.add(a.name.trim().toLowerCase()));
+    return set;
+  }, [attributes]);
+
+  const colorCodeMap = useMemo(() => {
+    const map = new Map<string, string>();
+    attributes.forEach((attr) => {
+      if (attr.type === 'COLOR') {
+        (attr.values || []).forEach((val) => {
+          if (val.color_code) {
+            map.set(
+              `${attr.name.trim().toLowerCase()}::${val.value.trim().toLowerCase()}`,
+              val.color_code,
+            );
+          }
+        });
+      }
+    });
+    return map;
+  }, [attributes]);
+
+  const { categoryAttributeIds, isInheritedCategoryAttrs } = useMemo(() => {
+    if (!selectedCategoryId || !categoryTreeData?.data?.length) {
+      return { categoryAttributeIds: [] as number[], isInheritedCategoryAttrs: false };
+    }
     const targetId = Number(selectedCategoryId);
-    const findNode = (nodes: ICategoryTreeNode[]): ICategoryTreeNode | undefined => {
+    const findNode = (
+      nodes: ICategoryTreeNode[],
+      inheritedIds: number[],
+    ): { effectiveIds: number[]; inherited: boolean } | undefined => {
       for (const node of nodes) {
-        if (Number(node.id) === targetId) return node;
+        const ownIds = (node.attribute_ids || []).map(Number).filter((n) => n > 0);
+        const resolved =
+          (node.effective_attribute_ids || []).map(Number).filter((n) => n > 0);
+        const effectiveIds =
+          resolved.length > 0 ? resolved : ownIds.length > 0 ? ownIds : inheritedIds;
+        const inherited =
+          node.inherited_from_parent ?? (ownIds.length === 0 && effectiveIds.length > 0);
+        if (Number(node.id) === targetId) {
+          return { effectiveIds, inherited };
+        }
         if (node.children?.length) {
-          const found = findNode(node.children);
+          const found = findNode(node.children, effectiveIds);
           if (found) return found;
         }
       }
       return undefined;
     };
-    const matched = findNode(categoryTreeData.data);
-    return (matched?.attribute_ids || []).map(Number);
+    const matched = findNode(categoryTreeData.data, []);
+    return {
+      categoryAttributeIds: matched?.effectiveIds || [],
+      isInheritedCategoryAttrs: Boolean(matched?.inherited),
+    };
   }, [selectedCategoryId, categoryTreeData?.data]);
 
   const displayedAttributes = useMemo(() => {
@@ -126,6 +281,70 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
     const filtered = attributes.filter((attr) => allowedSet.has(Number(attr.id)));
     return filtered.length > 0 ? filtered : attributes;
   }, [attributes, categoryAttributeIds, showAllAttributes]);
+
+  useEffect(() => {
+    const visibleNames = new Set(displayedAttributes.map((a) => a.name));
+    setSelectedAttributeValues((prev) => {
+      const next: Record<string, string[]> = {};
+      let changed = false;
+      Object.entries(prev).forEach(([key, val]) => {
+        if (visibleNames.has(key)) {
+          next[key] = val;
+        } else {
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [displayedAttributes]);
+
+  useEffect(() => {
+    const currentVariants = (watchedVariants as IProductVariant[]) || [];
+    const currentSkus = currentVariants.map((v) =>
+      String(v?.sku || '').trim().toUpperCase(),
+    );
+    const prevSkus = prevVariantSkusRef.current;
+
+    if (prevSkus.length > 0 && prevSkus.length === currentSkus.length) {
+      const skuRenames = new Map<string, string>();
+      currentVariants.forEach((v, idx) => {
+        if (!v?.id && prevSkus[idx] && currentSkus[idx] && prevSkus[idx] !== currentSkus[idx]) {
+          skuRenames.set(`SKU:${prevSkus[idx]}`, `SKU:${currentSkus[idx]}`);
+        }
+      });
+
+      if (skuRenames.size > 0) {
+        const updateLinkedRows = <T extends { variant_id?: number | string | null }>(
+          rows: T[] | undefined,
+        ): { changed: boolean; next: T[] } => {
+          if (!rows?.length) return { changed: false, next: rows || [] };
+          let changed = false;
+          const next = rows.map((row) => {
+            if (typeof row?.variant_id === 'string' && skuRenames.has(row.variant_id)) {
+              changed = true;
+              return { ...row, variant_id: skuRenames.get(row.variant_id) };
+            }
+            return row;
+          });
+          return { changed, next };
+        };
+
+        const barcodesRes = updateLinkedRows(form.getFieldValue('barcodes'));
+        const unitsRes = updateLinkedRows(form.getFieldValue('product_units'));
+        const tiersRes = updateLinkedRows(form.getFieldValue('price_tiers'));
+
+        if (barcodesRes.changed || unitsRes.changed || tiersRes.changed) {
+          form.setFieldsValue({
+            ...(barcodesRes.changed ? { barcodes: barcodesRes.next } : {}),
+            ...(unitsRes.changed ? { product_units: unitsRes.next } : {}),
+            ...(tiersRes.changed ? { price_tiers: tiersRes.next } : {}),
+          });
+        }
+      }
+    }
+
+    prevVariantSkusRef.current = currentSkus;
+  }, [watchedVariants, form]);
   const componentProducts = useMemo(
     () =>
       (productSelectData?.data || []).filter(
@@ -160,28 +379,141 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
     return map;
   }, [allUnits]);
 
-  const recomputePackConversion = (rowIndex: number, nextParentUnitId?: number | string | null, nextParentQty?: number | null) => {
-    const currentRows: IProductUnit[] = form.getFieldValue('product_units') || [];
+  const recomputePackConversion = (
+    rowIndex: number,
+    nextParentUnitId?: number | string | null,
+    nextParentQty?: number | null,
+    directFactor?: number | null,
+  ) => {
+    const currentRows: IProductUnit[] = [
+      ...(form.getFieldValue('product_units') || []),
+    ];
     const targetRow = currentRows[rowIndex];
     if (!targetRow) return;
-    const pUid = nextParentUnitId !== undefined ? nextParentUnitId : targetRow.parent_unit_id;
-    const pQty = Number(nextParentQty !== undefined ? nextParentQty : targetRow.parent_conversion_qty || 0);
-    if (!pUid || pQty <= 0) return;
 
-    let parentFactor = 1;
-    if (baseUnitId && Number(pUid) !== Number(baseUnitId)) {
-      const parentRow = currentRows.find((r, idx) => idx !== rowIndex && Number(r?.unit_id) === Number(pUid));
-      parentFactor = Number(parentRow?.conversion_factor || 1);
-    }
     const updatedRows = [...currentRows];
-    updatedRows[rowIndex] = {
-      ...targetRow,
-      parent_unit_id: pUid,
-      parent_conversion_qty: pQty,
-      conversion_factor: Number((pQty * parentFactor).toFixed(4)),
+
+    if (directFactor !== undefined && directFactor !== null) {
+      updatedRows[rowIndex] = {
+        ...targetRow,
+        conversion_factor: directFactor,
+      };
+    } else {
+      const pUid =
+        nextParentUnitId !== undefined
+          ? nextParentUnitId
+          : targetRow.parent_unit_id;
+      const pQty = Number(
+        nextParentQty !== undefined
+          ? nextParentQty
+          : targetRow.parent_conversion_qty || 0,
+      );
+      if (!pUid || pQty <= 0) {
+        updatedRows[rowIndex] = {
+          ...targetRow,
+          parent_unit_id: pUid || null,
+          parent_conversion_qty: pQty > 0 ? pQty : null,
+        };
+        form.setFieldsValue({ product_units: updatedRows });
+        return;
+      }
+
+      let parentFactor = 1;
+      if (baseUnitId && Number(pUid) !== Number(baseUnitId)) {
+        const parentRow = updatedRows.find(
+          (r, idx) => idx !== rowIndex && Number(r?.unit_id) === Number(pUid),
+        );
+        parentFactor = Number(parentRow?.conversion_factor || 1);
+      }
+      updatedRows[rowIndex] = {
+        ...targetRow,
+        parent_unit_id: pUid,
+        parent_conversion_qty: pQty,
+        conversion_factor: Number((pQty * parentFactor).toFixed(4)),
+      };
+    }
+
+    const resolveRowFactor = (
+      row: IProductUnit,
+      visited: Set<number>,
+    ): number => {
+      const pUid = row.parent_unit_id ? Number(row.parent_unit_id) : null;
+      const pQty = Number(row.parent_conversion_qty || 0);
+      if (!pUid || pQty <= 0) return Number(row.conversion_factor || 1);
+      if (baseUnitId && pUid === Number(baseUnitId)) return pQty;
+      const parentIdx = updatedRows.findIndex(
+        (r) => Number(r?.unit_id) === pUid,
+      );
+      if (parentIdx === -1 || visited.has(parentIdx)) {
+        return Number(row.conversion_factor || 1);
+      }
+      visited.add(parentIdx);
+      return Number(
+        (pQty * resolveRowFactor(updatedRows[parentIdx], visited)).toFixed(4),
+      );
     };
-    form.setFieldsValue({ product_units: updatedRows });
+
+    const cascaded = updatedRows.map((row, idx) => {
+      if (!row?.parent_unit_id || Number(row.parent_conversion_qty || 0) <= 0) {
+        return row;
+      }
+      return {
+        ...row,
+        conversion_factor: resolveRowFactor(row, new Set([idx])),
+      };
+    });
+
+    form.setFieldsValue({ product_units: cascaded });
   };
+
+  const variantSelectOptions = useMemo(
+    () =>
+      (watchedVariants as IProductVariant[])
+        .filter((v) => v?.variant_name?.trim() || v?.sku?.trim())
+        .map((v, idx) => {
+          const skuText = String(v.sku || '').trim().toUpperCase();
+          return {
+            label: v.variant_name
+              ? `${v.variant_name}${skuText ? ` (${skuText})` : ''}`
+              : skuText || `Variant #${idx + 1}`,
+            value: v.id ? Number(v.id) : `SKU:${skuText}`,
+          };
+        }),
+    [watchedVariants],
+  );
+
+  const pricingWarnings = useMemo(() => {
+    const warnings: string[] = [];
+    if (
+      watchedPurchasePrice > 0 &&
+      watchedBasePrice > 0 &&
+      watchedBasePrice < watchedPurchasePrice
+    ) {
+      warnings.push('Base selling price is lower than purchase price (negative margin).');
+    }
+    if (watchedMinSellingPrice > 0 && watchedMinSellingPrice > watchedBasePrice) {
+      warnings.push('Minimum selling price is higher than base selling price.');
+    }
+    if (
+      watchedSpecialPrice !== undefined &&
+      !Number.isNaN(watchedSpecialPrice) &&
+      watchedSpecialPrice > watchedBasePrice
+    ) {
+      warnings.push('Special / sale price is higher than base selling price.');
+    }
+    return warnings;
+  }, [
+    watchedPurchasePrice,
+    watchedBasePrice,
+    watchedMinSellingPrice,
+    watchedSpecialPrice,
+  ]);
+
+  const profitAmount = watchedBasePrice - watchedPurchasePrice;
+  const grossMarginPct =
+    watchedBasePrice > 0 ? (profitAmount / watchedBasePrice) * 100 : 0;
+  const markupPct =
+    watchedPurchasePrice > 0 ? (profitAmount / watchedPurchasePrice) * 100 : 0;
 
   const productTierUnitOptions = useMemo(() => {
     const opts: Array<{ label: string; value: number }> = [];
@@ -220,6 +552,55 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
     minHeight: 'auto',
   };
 
+  const serializeAttrs = (attrs?: Record<string, unknown>) =>
+    JSON.stringify(
+      Object.entries(attrs || {})
+        .filter(([, val]) => val !== undefined && val !== null && String(val).trim() !== '')
+        .map(([k, v]) => [k.trim(), String(v).trim().toLowerCase()])
+        .sort(([a], [b]) => a.localeCompare(b)),
+    );
+
+  const duplicateAttrVariantCount = useMemo(() => {
+    const seen = new Set<string>();
+    let dupes = 0;
+    (watchedVariants as IProductVariant[]).forEach((v) => {
+      const serialized = serializeAttrs(v?.attributes_json);
+      if (serialized === '[]') return;
+      if (seen.has(serialized)) {
+        dupes += 1;
+      } else {
+        seen.add(serialized);
+      }
+    });
+    return dupes;
+  }, [watchedVariants]);
+
+  const resolveProductSkuPrefix = () => {
+    const rawSku = String(form.getFieldValue('sku') || '').trim().toUpperCase();
+    if (rawSku) return rawSku;
+    const titleSlug = String(form.getFieldValue('title') || '')
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .toUpperCase()
+      .slice(0, 6);
+    return titleSlug || 'PRD';
+  };
+
+  const renderColorDot = (colorCode?: string | null) =>
+    colorCode ? (
+      <span
+        style={{
+          display: 'inline-block',
+          width: 10,
+          height: 10,
+          borderRadius: '50%',
+          backgroundColor: colorCode,
+          border: '1px solid rgba(0,0,0,0.2)',
+          marginRight: 6,
+          verticalAlign: 'middle',
+        }}
+      />
+    ) : null;
+
   const handleGenerateMatrix = () => {
     const activeEntries = Object.entries(selectedAttributeValues)
       .filter(([, vals]) => vals.length > 0)
@@ -245,16 +626,10 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
       [[]],
     );
 
-    const serializeAttrs = (attrs?: Record<string, unknown>) =>
-      JSON.stringify(
-        Object.entries(attrs || {})
-          .filter(([, val]) => val !== undefined && val !== null && String(val).trim() !== '')
-          .sort(([a], [b]) => a.localeCompare(b)),
-      );
-
     const basePrice = Number(form.getFieldValue('base_price') || 0);
+    const purchasePrice = Number(form.getFieldValue('purchase_price') || 0);
     const mrpVal = Number(form.getFieldValue('mrp') || 0);
-    const productSku = String(form.getFieldValue('sku') || 'SKU').trim();
+    const productSku = resolveProductSkuPrefix();
     const existingVariants: IProductVariant[] =
       form.getFieldValue('variants') || [];
     const existingNames = new Set(
@@ -283,9 +658,10 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
       ) {
         return;
       }
-      const skuSuffix = combo
+      const skuParts = combo
         .map((c) => c.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4))
-        .join('-');
+        .filter(Boolean);
+      const skuSuffix = skuParts.join('-');
       let candidateSku = `${productSku}-${skuSuffix || `V${existingVariants.length + idx + 1}`}`;
       let counter = 2;
       while (existingSkus.has(candidateSku.toUpperCase())) {
@@ -297,6 +673,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
       newVariants.push({
         variant_name: variantName,
         sku: candidateSku,
+        purchase_price: purchasePrice,
         price: basePrice,
         mrp: mrpVal,
         wholesale_price: 0,
@@ -313,6 +690,50 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
       message.success(`Generated ${newVariants.length} variant(s)`);
     } else {
       message.info('All selected combinations already exist in the variant list');
+    }
+  };
+
+  const handleApplyBasePricesToVariants = () => {
+    const currentVariants: IProductVariant[] = form.getFieldValue('variants') || [];
+    if (!currentVariants.length) return;
+    const basePrice = Number(form.getFieldValue('base_price') || 0);
+    const purchasePrice = Number(form.getFieldValue('purchase_price') || 0);
+    const mrpVal = Number(form.getFieldValue('mrp') || 0);
+    const wholesaleVal = Number(form.getFieldValue('wholesale_price') || 0);
+    const minSellVal = Number(form.getFieldValue('min_selling_price') || 0);
+
+    form.setFieldsValue({
+      variants: currentVariants.map((v) => ({
+        ...v,
+        purchase_price: purchasePrice,
+        price: basePrice,
+        mrp: mrpVal,
+        wholesale_price: wholesaleVal,
+        min_selling_price: minSellVal,
+      })),
+    });
+    message.success('Applied product prices to all variants');
+  };
+
+  const handleAutoFillVariantBarcodes = () => {
+    const currentVariants: IProductVariant[] = form.getFieldValue('variants') || [];
+    if (!currentVariants.length) return;
+    const prefix = resolveProductSkuPrefix();
+    let filledCount = 0;
+    const nextVariants = currentVariants.map((v, idx) => {
+      if (v.barcode?.trim()) return v;
+      filledCount += 1;
+      const suffix = String(idx + 1).padStart(2, '0');
+      return {
+        ...v,
+        barcode: `${prefix}-${suffix}`,
+      };
+    });
+    if (filledCount > 0) {
+      form.setFieldsValue({ variants: nextVariants });
+      message.success(`Auto-filled barcodes for ${filledCount} variant(s)`);
+    } else {
+      message.info('All variants already have barcodes');
     }
   };
 
@@ -456,14 +877,46 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
         styles={{ header: headStyle }}
         style={cardStyle}
         title={
-          <Flex align='center' gap={8}>
-            <DollarOutlined style={{ color: token.colorPrimary, fontSize: 16 }} />
-            <Typography.Text strong style={{ fontSize: 14 }}>
-              Pricing & Taxation
-            </Typography.Text>
+          <Flex align='center' justify='space-between' wrap='wrap' gap={8}>
+            <Flex align='center' gap={8}>
+              <DollarOutlined style={{ color: token.colorPrimary, fontSize: 16 }} />
+              <Typography.Text strong style={{ fontSize: 14 }}>
+                Pricing & Taxation
+              </Typography.Text>
+            </Flex>
+            {(watchedBasePrice > 0 || watchedPurchasePrice > 0) && (
+              <Space size={6} wrap>
+                <Tag color={profitAmount >= 0 ? 'green' : 'red'} style={{ margin: 0 }}>
+                  Profit: ৳{profitAmount.toFixed(2)}
+                </Tag>
+                <Tag color={grossMarginPct >= 0 ? 'blue' : 'red'} style={{ margin: 0 }}>
+                  Margin: {grossMarginPct.toFixed(1)}%
+                </Tag>
+                {watchedPurchasePrice > 0 && (
+                  <Tag color='purple' style={{ margin: 0 }}>
+                    Markup: {markupPct.toFixed(1)}%
+                  </Tag>
+                )}
+              </Space>
+            )}
           </Flex>
         }
       >
+        {pricingWarnings.length > 0 && (
+          <Alert
+            type='warning'
+            showIcon
+            style={{ marginBottom: 14 }}
+            message='Pricing Warning'
+            description={
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {pricingWarnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            }
+          />
+        )}
         <Row gutter={[16, 0]}>
           <FormInputNumber
             name='purchase_price'
@@ -647,6 +1100,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             label='Low Stock Alert Qty'
             placeholder='5'
             min={0}
+            precision={0}
             xs={24}
             sm={12}
             md={12}
@@ -760,13 +1214,9 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                     >
                       <Select
                         allowClear
+                        disabled={!hasVariants || variantSelectOptions.length === 0}
                         placeholder='Variant (Optional)'
-                        options={watchedVariants
-                          .filter((v) => v?.id)
-                          .map((v) => ({
-                            label: v.variant_name,
-                            value: Number(v.id),
-                          }))}
+                        options={variantSelectOptions}
                       />
                     </Form.Item>
                   </Col>
@@ -863,6 +1313,23 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                       }}
                     >
                       <Row gutter={[12, 8]} align='middle'>
+                        {hasVariants && (
+                          <Col xs={24} sm={12} md={5}>
+                            <Form.Item
+                              {...restField}
+                              name={[name, 'variant_id']}
+                              label='Variant (Optional)'
+                              style={{ marginBottom: 4 }}
+                            >
+                              <Select
+                                allowClear
+                                disabled={variantSelectOptions.length === 0}
+                                placeholder='All Variants'
+                                options={variantSelectOptions}
+                              />
+                            </Form.Item>
+                          </Col>
+                        )}
                         <Col xs={24} sm={12} md={5}>
                           <Form.Item
                             {...restField}
@@ -930,6 +1397,14 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                               precision={4}
                               placeholder='e.g. 25'
                               style={{ width: '100%' }}
+                              onChange={(val) =>
+                                recomputePackConversion(
+                                  index,
+                                  undefined,
+                                  undefined,
+                                  val ? Number(val) : null,
+                                )
+                              }
                             />
                           </Form.Item>
                         </Col>
@@ -1099,7 +1574,23 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             <>
               {fields.map(({ key, name, ...restField }) => (
                 <Row gutter={[12, 8]} key={key} align='middle' style={{ marginBottom: 8 }}>
-                  <Col xs={24} sm={9}>
+                  {hasVariants && (
+                    <Col xs={24} sm={5}>
+                      <Form.Item
+                        {...restField}
+                        name={[name, 'variant_id']}
+                        style={{ marginBottom: 0 }}
+                      >
+                        <Select
+                          allowClear
+                          disabled={variantSelectOptions.length === 0}
+                          placeholder='All Variants'
+                          options={variantSelectOptions}
+                        />
+                      </Form.Item>
+                    </Col>
+                  )}
+                  <Col xs={24} sm={hasVariants ? 6 : 9}>
                     <Form.Item
                       {...restField}
                       name={[name, 'unit_id']}
@@ -1112,7 +1603,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                       />
                     </Form.Item>
                   </Col>
-                  <Col xs={10} sm={6}>
+                  <Col xs={10} sm={hasVariants ? 5 : 6}>
                     <Form.Item
                       {...restField}
                       name={[name, 'min_qty']}
@@ -1329,6 +1820,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             label='Warranty Days'
             placeholder='0'
             min={0}
+            precision={0}
             xs={24}
             sm={12}
             md={12}
@@ -1351,6 +1843,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             label='POS Display Order'
             placeholder='0'
             min={0}
+            precision={0}
             xs={24}
             sm={12}
             md={12}
@@ -1363,6 +1856,22 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             sm={12}
             md={12}
             lg={6}
+            onChange={(val) => {
+              const currentVariants: IProductVariant[] =
+                form.getFieldValue('variants') || [];
+              if (val === false && currentVariants.length > 0) {
+                Modal.confirm({
+                  title: 'Disable Product Variants?',
+                  content:
+                    'Disabling variants will remove all configured variants when you save this product. Continue?',
+                  okText: 'Disable Variants',
+                  okButtonProps: { danger: true },
+                  onCancel: () => {
+                    form.setFieldsValue({ has_variants: true });
+                  },
+                });
+              }
+            }}
             options={[
               { label: 'No (Single Product)', value: false },
               { label: 'Yes (Multiple Variants)', value: true },
@@ -1404,8 +1913,24 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
       </Card>
 
       {hasVariants && (
-        <Form.List name='variants'>
-          {(fields, { add, remove }) => (
+        <Form.List
+          name='variants'
+          rules={[
+            {
+              validator: async (_, variantList: IProductVariant[] | undefined) => {
+                if (
+                  form.getFieldValue('has_variants') &&
+                  (!variantList || variantList.length === 0)
+                ) {
+                  return Promise.reject(
+                    new Error('Add at least one variant when Has Variants is enabled'),
+                  );
+                }
+              },
+            },
+          ]}
+        >
+          {(fields, { add, remove }, { errors }) => (
             <Card
               size='small'
               styles={{ header: headStyle }}
@@ -1430,29 +1955,40 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
               }
               extra={
                 fields.length > 0 ? (
-                  <Button
-                    type='primary'
-                    ghost
-                    size='small'
-                    icon={<PlusOutlined />}
-                    onClick={() => {
-                      const basePrice = form.getFieldValue('base_price') || 0;
-                      const mrpVal = form.getFieldValue('mrp') || 0;
-                      const productSku = form.getFieldValue('sku') || 'SKU';
-                      add({
-                        variant_name: '',
-                        sku: `${productSku}-V${fields.length + 1}`,
-                        price: Number(basePrice),
-                        mrp: Number(mrpVal),
-                        wholesale_price: 0,
-                        min_selling_price: 0,
-                        is_active: true,
-                        attributes_json: {},
-                      });
-                    }}
-                  >
-                    Add Variant
-                  </Button>
+                  <Space size={6} wrap>
+                    <Button size='small' onClick={handleApplyBasePricesToVariants}>
+                      Sync Base Prices
+                    </Button>
+                    <Button size='small' onClick={handleAutoFillVariantBarcodes}>
+                      Auto-Fill Barcodes
+                    </Button>
+                    <Button
+                      type='primary'
+                      ghost
+                      size='small'
+                      icon={<PlusOutlined />}
+                      onClick={() => {
+                        const basePrice = form.getFieldValue('base_price') || 0;
+                        const purchasePrice =
+                          form.getFieldValue('purchase_price') || 0;
+                        const mrpVal = form.getFieldValue('mrp') || 0;
+                        const productSku = resolveProductSkuPrefix();
+                        add({
+                          variant_name: '',
+                          sku: `${productSku}-V${fields.length + 1}`,
+                          purchase_price: Number(purchasePrice),
+                          price: Number(basePrice),
+                          mrp: Number(mrpVal),
+                          wholesale_price: 0,
+                          min_selling_price: 0,
+                          is_active: true,
+                          attributes_json: {},
+                        });
+                      }}
+                    >
+                      Add Variant
+                    </Button>
+                  </Space>
                 ) : (
                   <Typography.Text type='secondary' style={{ fontSize: 12 }}>
                     Set up pricing and SKU for each variant
@@ -1478,7 +2014,11 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                       </Typography.Text>
                       {categoryAttributeIds.length > 0 && (
                         <Tag color='geekblue' style={{ margin: 0, fontSize: 11 }}>
-                          {showAllAttributes ? 'Showing All' : 'Category Defaults'}
+                          {showAllAttributes
+                            ? 'Showing All'
+                            : isInheritedCategoryAttrs
+                              ? 'Inherited Defaults'
+                              : 'Category Defaults'}
                         </Tag>
                       )}
                     </Space>
@@ -1533,16 +2073,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                             label:
                               attr.type === 'COLOR' && v.color_code ? (
                                 <Space size={6}>
-                                  <span
-                                    style={{
-                                      display: 'inline-block',
-                                      width: 10,
-                                      height: 10,
-                                      borderRadius: '50%',
-                                      backgroundColor: v.color_code,
-                                      border: '1px solid rgba(0,0,0,0.2)',
-                                    }}
-                                  />
+                                  {renderColorDot(v.color_code)}
                                   <span>{v.value}</span>
                                 </Space>
                               ) : (
@@ -1556,6 +2087,17 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                   </Row>
                 </div>
               )}
+
+              {duplicateAttrVariantCount > 0 && (
+                <Alert
+                  type='error'
+                  showIcon
+                  style={{ marginBottom: 12 }}
+                  message={`Duplicate attribute combinations detected on ${duplicateAttrVariantCount} variant(s). Each variant must have a unique attribute combination.`}
+                />
+              )}
+
+              <Form.ErrorList errors={errors} />
 
               {fields.length === 0 ? (
                 <Empty
@@ -1573,11 +2115,14 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                     icon={<PlusOutlined />}
                     onClick={() => {
                       const basePrice = form.getFieldValue('base_price') || 0;
+                      const purchasePrice =
+                        form.getFieldValue('purchase_price') || 0;
                       const mrpVal = form.getFieldValue('mrp') || 0;
-                      const productSku = form.getFieldValue('sku') || 'SKU';
+                      const productSku = resolveProductSkuPrefix();
                       add({
                         variant_name: '',
                         sku: `${productSku}-V1`,
+                        purchase_price: Number(purchasePrice),
                         price: Number(basePrice),
                         mrp: Number(mrpVal),
                         wholesale_price: 0,
@@ -1628,7 +2173,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                         <div>Wholesale</div>
                         <div>Min Price</div>
                         <div>Special Price</div>
-                        <div>Image Key/URL</div>
+                        <div>Image</div>
                         <div>Status</div>
                         <div style={{ textAlign: 'center' }}>Action</div>
                       </div>
@@ -1666,6 +2211,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                           }}
                         >
                           <Form.Item {...restField} name={[name, 'id']} hidden />
+                          <Form.Item {...restField} name={[name, 'image_url']} hidden />
                           <Form.Item
                             {...restField}
                             name={[name, 'attributes_json']}
@@ -1718,15 +2264,21 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                             <Flex align='center' justify='space-between' gap={4}>
                               <Space wrap size={4} style={{ flex: 1 }}>
                                 {attrEntries.length > 0 ? (
-                                  attrEntries.map(([k, v]) => (
-                                    <Tag
-                                      key={k}
-                                      color='blue'
-                                      style={{ margin: 0, fontSize: 11 }}
-                                    >
-                                      {k}: {String(v)}
-                                    </Tag>
-                                  ))
+                                  attrEntries.map(([k, v]) => {
+                                    const dotColor = colorCodeMap.get(
+                                      `${k.trim().toLowerCase()}::${String(v).trim().toLowerCase()}`,
+                                    );
+                                    return (
+                                      <Tag
+                                        key={k}
+                                        color='blue'
+                                        style={{ margin: 0, fontSize: 11 }}
+                                      >
+                                        {renderColorDot(dotColor)}
+                                        {k}: {String(v)}
+                                      </Tag>
+                                    );
+                                  })
                                 ) : (
                                   <Typography.Text
                                     type='secondary'
@@ -1736,31 +2288,60 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                                   </Typography.Text>
                                 )}
                               </Space>
-                              {attributes.length > 0 && (
+                              {(attributes.length > 0 || attrEntries.length > 0) && (
                                 <Popover
                                   trigger='click'
                                   title='Edit Variant Attributes'
                                   content={
-                                    <div style={{ width: 240 }}>
-                                      {attributes.map((attr) => {
-                                        const currentVal = rowAttrs[attr.name]
-                                          ? String(rowAttrs[attr.name])
-                                          : undefined;
+                                    <div
+                                      style={{
+                                        width: 260,
+                                        maxHeight: 320,
+                                        overflowY: 'auto',
+                                        paddingRight: 4,
+                                      }}
+                                    >
+                                      {displayedAttributes.map((attr) => {
+                                        const rawVal = rowAttrs[attr.name];
+                                        const currentVal =
+                                          rawVal !== undefined &&
+                                          rawVal !== null &&
+                                          String(rawVal) !== ''
+                                            ? String(rawVal)
+                                            : undefined;
                                         return (
                                           <div
                                             key={attr.id}
-                                            style={{ marginBottom: 8 }}
+                                            style={{ marginBottom: 10 }}
                                           >
-                                            <Typography.Text
-                                              type='secondary'
-                                              style={{
-                                                fontSize: 11,
-                                                display: 'block',
-                                                marginBottom: 2,
-                                              }}
+                                            <Flex
+                                              justify='space-between'
+                                              align='center'
+                                              style={{ marginBottom: 4 }}
                                             >
-                                              {attr.name}
-                                            </Typography.Text>
+                                              <Typography.Text
+                                                type='secondary'
+                                                style={{ fontSize: 11 }}
+                                              >
+                                                {attr.name}
+                                              </Typography.Text>
+                                              {attr.type === 'RADIO' && currentVal && (
+                                                <Button
+                                                  type='link'
+                                                  size='small'
+                                                  style={{ padding: 0, height: 'auto', fontSize: 11 }}
+                                                  onClick={() =>
+                                                    handleUpdateVariantAttribute(
+                                                      index,
+                                                      attr.name,
+                                                      undefined,
+                                                    )
+                                                  }
+                                                >
+                                                  Clear
+                                                </Button>
+                                              )}
+                                            </Flex>
                                             {attr.type === 'TEXT' ? (
                                               <Input
                                                 size='small'
@@ -1775,6 +2356,29 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                                                   )
                                                 }
                                               />
+                                            ) : attr.type === 'RADIO' &&
+                                              (attr.values || []).length <= 6 ? (
+                                              <Radio.Group
+                                                size='small'
+                                                optionType='button'
+                                                buttonStyle='solid'
+                                                value={currentVal}
+                                                onChange={(e) =>
+                                                  handleUpdateVariantAttribute(
+                                                    index,
+                                                    attr.name,
+                                                    String(e.target.value),
+                                                  )
+                                                }
+                                              >
+                                                <Space wrap size={4}>
+                                                  {(attr.values || []).map((v) => (
+                                                    <Radio.Button key={v.value} value={v.value}>
+                                                      {v.value}
+                                                    </Radio.Button>
+                                                  ))}
+                                                </Space>
+                                              </Radio.Group>
                                             ) : (
                                               <Select
                                                 size='small'
@@ -1789,17 +2393,66 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                                                     val,
                                                   )
                                                 }
-                                                options={(attr.values || []).map(
-                                                  (v) => ({
-                                                    label: v.value,
-                                                    value: v.value,
-                                                  }),
-                                                )}
+                                                options={(attr.values || []).map((v) => ({
+                                                  label:
+                                                    attr.type === 'COLOR' && v.color_code ? (
+                                                      <Space size={6}>
+                                                        {renderColorDot(v.color_code)}
+                                                        <span>{v.value}</span>
+                                                      </Space>
+                                                    ) : (
+                                                      v.value
+                                                    ),
+                                                  value: v.value,
+                                                }))}
                                               />
                                             )}
                                           </div>
                                         );
                                       })}
+                                      {attrEntries.some(
+                                        ([k]) =>
+                                          !attributeNamesSet.has(k.trim().toLowerCase()),
+                                      ) && (
+                                        <div style={{ marginTop: 8 }}>
+                                          <Typography.Text
+                                            type='secondary'
+                                            style={{
+                                              fontSize: 11,
+                                              display: 'block',
+                                              marginBottom: 4,
+                                            }}
+                                          >
+                                            Unlinked / Legacy Attributes
+                                          </Typography.Text>
+                                          <Space wrap size={4}>
+                                            {attrEntries
+                                              .filter(
+                                                ([k]) =>
+                                                  !attributeNamesSet.has(
+                                                    k.trim().toLowerCase(),
+                                                  ),
+                                              )
+                                              .map(([k, v]) => (
+                                                <Tag
+                                                  key={k}
+                                                  closable
+                                                  color='orange'
+                                                  onClose={() =>
+                                                    handleUpdateVariantAttribute(
+                                                      index,
+                                                      k,
+                                                      undefined,
+                                                    )
+                                                  }
+                                                  style={{ margin: 0, fontSize: 11 }}
+                                                >
+                                                  {k}: {String(v)}
+                                                </Tag>
+                                              ))}
+                                          </Space>
+                                        </div>
+                                      )}
                                     </div>
                                   }
                                 >
@@ -1960,10 +2613,14 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                           <div>
                             <Form.Item
                               {...restField}
-                              name={[name, 'image_url']}
+                              name={[name, 'upload_image']}
                               style={{ marginBottom: 0 }}
                             >
-                              <Input placeholder='Image key/URL' />
+                              <VariantImageCell
+                                onClearExistingUrl={() => {
+                                  form.setFieldValue(['variants', name, 'image_url'], undefined);
+                                }}
+                              />
                             </Form.Item>
                           </div>
 
@@ -2029,11 +2686,14 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                     type='dashed'
                     onClick={() => {
                       const basePrice = form.getFieldValue('base_price') || 0;
+                      const purchasePrice =
+                        form.getFieldValue('purchase_price') || 0;
                       const mrpVal = form.getFieldValue('mrp') || 0;
-                      const productSku = form.getFieldValue('sku') || 'SKU';
+                      const productSku = resolveProductSkuPrefix();
                       add({
                         variant_name: '',
                         sku: `${productSku}-V${fields.length + 1}`,
+                        purchase_price: Number(purchasePrice),
                         price: Number(basePrice),
                         mrp: Number(mrpVal),
                         wholesale_price: 0,

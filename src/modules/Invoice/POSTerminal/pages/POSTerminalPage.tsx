@@ -39,7 +39,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
 import {
   SelectCustomer,
-  useGetCategorySelectQuery,
+  TreeSelectCategory,
 } from '../../../../common/SelectWithApi';
 import {
   useGetPOSProductListQuery,
@@ -110,14 +110,6 @@ const POSTerminalPage = () => {
     useState<IViewProduct | null>(null);
 
   const barcodeInputRef = useRef<InputRef>(null);
-
-  const { data: categoryData } = useGetCategorySelectQuery();
-  const categoryOptions = useMemo(() => {
-    return (categoryData?.data || []).map((cat) => ({
-      label: cat.name,
-      value: Number(cat.id),
-    }));
-  }, [categoryData]);
 
   const { data: productData, isLoading: isProductsLoading } =
     useGetPOSProductListQuery({
@@ -478,6 +470,18 @@ const POSTerminalPage = () => {
           ? 999999
           : Number(match.stock_quantity ?? 0);
 
+        const now = new Date();
+        const isSpecialStarted =
+          !match.special_price_start ||
+          new Date(match.special_price_start) <= now;
+        const isSpecialNotEnded =
+          !match.special_price_end ||
+          new Date(match.special_price_end) >= now;
+        const activeSpecialPrice =
+          match.special_price && isSpecialStarted && isSpecialNotEnded
+            ? match.special_price
+            : undefined;
+
         const unitOptions = buildProductUnitOptions(
           {
             unit_id: match.base_unit_id,
@@ -486,7 +490,7 @@ const POSTerminalPage = () => {
             allow_fractional_qty: match.allow_fractional_qty,
             unit_allow_decimal: match.unit_allow_decimal,
             base_price: match.base_price,
-            special_price: match.special_price,
+            special_price: activeSpecialPrice,
             purchase_price: match.purchase_price,
             product_units: match.product_units,
           },
@@ -509,7 +513,7 @@ const POSTerminalPage = () => {
         const fallbackBasePrice = Number(
           match.variant_special_price ||
             match.variant_price ||
-            match.special_price ||
+            activeSpecialPrice ||
             match.base_price ||
             0,
         );
@@ -932,16 +936,14 @@ const POSTerminalPage = () => {
                 />
               </Col>
               <Col xs={12} sm={6} md={8}>
-                <Select
-                  style={{ width: '100%' }}
+                <TreeSelectCategory
+                  standalone
                   size='large'
                   placeholder='Filter by Category'
-                  allowClear
-                  showSearch
-                  optionFilterProp='label'
                   value={selectedCategory}
-                  onChange={(val) => setSelectedCategory(val)}
-                  options={categoryOptions}
+                  onChange={(val) =>
+                    setSelectedCategory(val ? Number(val) : undefined)
+                  }
                 />
               </Col>
               <Col xs={12} sm={6} md={6} style={{ textAlign: 'right' }}>

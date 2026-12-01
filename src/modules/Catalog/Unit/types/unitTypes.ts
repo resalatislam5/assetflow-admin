@@ -18,9 +18,15 @@ export interface IUnitList {
 
 export type IViewUnit = IUnitList;
 
+export interface IUnitMutationData {
+  id: number;
+}
+
 export type IUnitQuery = Partial<{
   limit: number;
+  skip: number;
   page: number;
   search: string;
   status: 'ACTIVE' | 'INACTIVE';
+  is_active: boolean;
 }>;

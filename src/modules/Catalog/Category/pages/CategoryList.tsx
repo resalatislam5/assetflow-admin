@@ -13,9 +13,12 @@ import { useQueryParams } from '../../../../common/hooks/useQueryParams';
 import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
 import {
+  TreeSelectCategory,
+  useGetCategoryTreeSelectQuery,
+} from '../../../../common/SelectWithApi';
+import {
   useDeleteCategoryMutation,
   useGetCategoryListQuery,
-  useGetCategoryTreeQuery,
 } from '../api/categoryEndpoints';
 import CreateCategory from '../components/CreateCategory';
 import UpdateCategory from '../components/UpdateCategory';
@@ -45,7 +48,7 @@ const CategoryList = () => {
     data: treeData,
     isLoading: isTreeLoading,
     isFetching: isTreeFetching,
-  } = useGetCategoryTreeQuery(undefined, { skip: viewMode !== 'TREE' });
+  } = useGetCategoryTreeSelectQuery(undefined, { skip: viewMode !== 'TREE' });
   const [deleteCategory, { isLoading: isDeleting }] =
     useDeleteCategoryMutation();
 
@@ -132,6 +135,16 @@ const CategoryList = () => {
                   ]}
                 />
               </Col>
+              <Col xs={24} sm={12} lg={4}>
+                <TreeSelectCategory
+                  standalone
+                  placeholder='Filter by Parent'
+                  value={query.parent_id ? Number(query.parent_id) : undefined}
+                  onChange={(val) =>
+                    setQuery({ parent_id: val ? Number(val) : undefined })
+                  }
+                />
+              </Col>
             </>
           )}
           <Col>
@@ -168,14 +181,7 @@ const CategoryList = () => {
               dataIndex: 'name',
               key: 'name',
               title: 'Name',
-              render: (text: string, record: ICategoryList) => (
-                <div>
-                  <strong>{text}</strong>
-                  <div style={{ fontSize: 12, color: '#8c8c8c' }}>
-                    {record.slug}
-                  </div>
-                </div>
-              ),
+              render: (text: string) => <strong>{text}</strong>,
             },
             {
               dataIndex: 'parent_name',
@@ -248,14 +254,7 @@ const CategoryList = () => {
               dataIndex: 'name',
               key: 'name',
               title: 'Category Hierarchy',
-              render: (text: string, record: ICategoryTreeItem) => (
-                <span>
-                  <strong>{text}</strong>
-                  <span style={{ marginLeft: 8, fontSize: 12, color: '#8c8c8c' }}>
-                    ({record.slug})
-                  </span>
-                </span>
-              ),
+              render: (text: string) => <strong>{text}</strong>,
             },
             {
               dataIndex: 'display_order',

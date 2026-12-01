@@ -1,9 +1,11 @@
 import {
+  CheckCircleOutlined,
   DownloadOutlined,
   PrinterOutlined,
+  PushpinOutlined,
   UploadOutlined,
 } from '@ant-design/icons';
-import { Button, Col, Select, Space, Tag } from 'antd';
+import { Button, Col, Dropdown, Select, Space, Tag } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import * as XLSX from 'xlsx-js-style';
@@ -20,15 +22,17 @@ import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
 import {
   SelectBrand,
+  SelectUnit,
   TreeSelectCategory,
 } from '../../../../common/SelectWithApi/Select';
 import {
+  useBulkUpdateProductStatusMutation,
   useDeleteProductMutation,
   useGetProductListQuery,
+  useLazyGetProductListQuery,
 } from '../api/productEndpoints';
 import BarcodeLabelModal from '../components/BarcodeLabelModal';
 import BulkImportProductsModal from '../components/BulkImportProductsModal';
-import ViewProduct from '../components/ViewProduct';
 import type { IProductList, IProductQuery } from '../types/productTypes';
 
 const ProductList = () => {
@@ -36,9 +40,13 @@ const ProductList = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [selectedProducts, setSelectedProducts] = useState<IProductList[]>([]);
+  const [isExporting, setIsExporting] = useState(false);
   const { query, setQuery } = useQueryParams<IProductQuery>();
   const { data, isLoading, isFetching } = useGetProductListQuery(query);
+  const [triggerGetProducts] = useLazyGetProductListQuery();
   const [deleteProduct, { isLoading: isDeleting }] = useDeleteProductMutation();
+  const [bulkUpdateStatus, { isLoading: isBulkUpdating }] =
+    useBulkUpdateProductStatusMutation();
 
   const statusColorMap: Record<string, string> = {
     ACTIVE: 'green',
@@ -46,8 +54,8 @@ const ProductList = () => {
     ARCHIVED: 'default',
   };
 
-  const handleExportExcel = () => {
-    const rows = (data?.data || []).map((p) => ({
+  const buildExportRows = (list: IProductList[]) =>
+    list.map((p) => ({
       Title: p.title,
       SKU: p.sku,
       Barcode: p.barcode || '',
@@ -60,15 +68,78 @@ const ProductList = () => {
       PurchasePrice: Number(p.purchase_price || 0),
       BasePrice: Number(p.base_price || 0),
       MRP: Number(p.mrp || 0),
+      WholesalePrice: Number(p.wholesale_price || 0),
       StockQty: Number(p.stock_quantity || 0),
       VariantsCount: Number(p.variants_count || 0),
+      POSFavorite: p.is_pos_favorite ? 'YES' : 'NO',
       Status: p.status,
     }));
 
+  const writeSpreadsheet = (
+    list: IProductList[],
+    fileName: string,
+    bookType: 'xlsx' | 'csv',
+  ) => {
+    const rows = buildExportRows(list);
     const worksheet = XLSX.utils.json_to_sheet(rows);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Products');
-    XLSX.writeFile(workbook, 'products_export.xlsx');
+    XLSX.writeFile(workbook, fileName, { bookType });
+  };
+
+  const fetchAllFilteredProducts = async (): Promise<IProductList[]> => {
+    const pageLimit = 500;
+    const collected: IProductList[] = [];
+    let page = 1;
+    let total = 0;
+
+    do {
+      const res = await triggerGetProducts({
+        ...query,
+        limit: pageLimit,
+        page,
+      }).unwrap();
+      const batch = res.data || [];
+      total = Number(res.total || 0);
+      collected.push(...batch);
+      if (batch.length < pageLimit) break;
+      page += 1;
+    } while (collected.length < total);
+
+    return collected;
+  };
+
+  const handleExport = async (mode: 'CURRENT_XLSX' | 'ALL_XLSX' | 'ALL_CSV') => {
+    if (mode === 'CURRENT_XLSX') {
+      writeSpreadsheet(data?.data || [], 'products_current_page.xlsx', 'xlsx');
+      return;
+    }
+    try {
+      setIsExporting(true);
+      const allRows = await fetchAllFilteredProducts();
+      if (mode === 'ALL_XLSX') {
+        writeSpreadsheet(allRows, 'products_export.xlsx', 'xlsx');
+      } else {
+        writeSpreadsheet(allRows, 'products_export.csv', 'csv');
+      }
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleBulkUpdate = (payload: {
+    status?: 'ACTIVE' | 'DRAFT' | 'ARCHIVED';
+    is_pos_favorite?: boolean;
+  }) => {
+    if (!selectedProducts.length) return;
+    bulkUpdateStatus({
+      ids: selectedProducts.map((p) => p.id),
+      ...payload,
+    })
+      .unwrap()
+      .then(() => {
+        setSelectedProducts([]);
+      });
   };
 
   return (
@@ -94,6 +165,16 @@ const ProductList = () => {
               placeholder='Filter by Brand'
               value={query.brand_id ? Number(query.brand_id) : undefined}
               onChange={(val) => setQuery({ brand_id: val })}
+            />
+          </Col>
+          <Col xs={24} sm={12} lg={3}>
+            <SelectUnit
+              standalone
+              placeholder='Filter by Unit'
+              value={query.unit_id ? Number(query.unit_id) : undefined}
+              onChange={(val) =>
+                setQuery({ unit_id: val ? Number(val) : undefined })
+              }
             />
           </Col>
           <Col xs={24} sm={12} lg={3}>
@@ -174,9 +255,73 @@ const ProductList = () => {
                   Import
                 </Button>
               )}
-              <Button icon={<DownloadOutlined />} onClick={handleExportExcel}>
-                Export
-              </Button>
+              <Dropdown
+                menu={{
+                  items: [
+                    {
+                      key: 'CURRENT_XLSX',
+                      label: 'Export Current Page (Excel)',
+                      onClick: () => handleExport('CURRENT_XLSX'),
+                    },
+                    {
+                      key: 'ALL_XLSX',
+                      label: 'Export All Filtered (Excel)',
+                      onClick: () => handleExport('ALL_XLSX'),
+                    },
+                    {
+                      key: 'ALL_CSV',
+                      label: 'Export All Filtered (CSV)',
+                      onClick: () => handleExport('ALL_CSV'),
+                    },
+                  ],
+                }}
+              >
+                <Button icon={<DownloadOutlined />} loading={isExporting}>
+                  Export
+                </Button>
+              </Dropdown>
+              {selectedProducts.length > 0 && can_update && (
+                <Dropdown
+                  menu={{
+                    items: [
+                      {
+                        key: 'ACTIVE',
+                        icon: <CheckCircleOutlined />,
+                        label: 'Set Status: ACTIVE',
+                        onClick: () => handleBulkUpdate({ status: 'ACTIVE' }),
+                      },
+                      {
+                        key: 'DRAFT',
+                        label: 'Set Status: DRAFT',
+                        onClick: () => handleBulkUpdate({ status: 'DRAFT' }),
+                      },
+                      {
+                        key: 'ARCHIVED',
+                        label: 'Set Status: ARCHIVED',
+                        onClick: () => handleBulkUpdate({ status: 'ARCHIVED' }),
+                      },
+                      { type: 'divider' },
+                      {
+                        key: 'PIN_POS',
+                        icon: <PushpinOutlined />,
+                        label: 'Pin as POS Favorite',
+                        onClick: () =>
+                          handleBulkUpdate({ is_pos_favorite: true }),
+                      },
+                      {
+                        key: 'UNPIN_POS',
+                        label: 'Remove POS Favorite',
+                        onClick: () =>
+                          handleBulkUpdate({ is_pos_favorite: false }),
+                      },
+                    ],
+                  }}
+                >
+                  <Button loading={isBulkUpdating}>
+                    Bulk Actions ({selectedProducts.length})
+                  </Button>
+                </Dropdown>
+              )}
               {selectedProducts.length > 0 && (
                 <Button
                   type='primary'
@@ -384,16 +529,7 @@ const ProductList = () => {
             render: (_, record) => (
               <Space>
                 <ViewButton
-                  onClick={() =>
-                    dispatch(
-                      openModal({
-                        title: 'View Product',
-                        content: <ViewProduct id={record.id} />,
-                        open: true,
-                        width: 1000,
-                      }),
-                    )
-                  }
+                  onClick={() => navigate(`/catalog/products/view/${record.id}`)}
                 />
                 <Button
                   size='small'

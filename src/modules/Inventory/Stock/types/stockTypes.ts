@@ -33,7 +33,6 @@ export interface IStock {
   warehouse_name?: string;
   warehouse_code?: string;
   product_title?: string;
-  product_slug?: string;
   product_sku?: string;
   unit_name?: string;
   unit_code?: string;

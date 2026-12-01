@@ -10,6 +10,7 @@ const CreateUnit = () => {
   const onFinish = (values: ICreateUnit) => {
     createUnit({
       ...values,
+      name: values.name.trim(),
       code: values.code.trim().toUpperCase(),
       allow_decimal: Boolean(values.allow_decimal),
     })

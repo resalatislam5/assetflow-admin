@@ -8,26 +8,81 @@ import {
   InputNumber,
   Segmented,
   Space,
+  Spin,
   Table,
+  Tag,
   Typography,
 } from 'antd';
 import JsBarcode from 'jsbarcode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReactToPrint } from 'react-to-print';
-import type { IProductList } from '../types/productTypes';
+import { useGetAppConfigListQuery } from '../../../AppConfig/api/appConfigEndpoints';
+import { useLazyGetSingleProductQuery } from '../api/productEndpoints';
+import type { IProductList, IViewProduct } from '../types/productTypes';
 
 export interface IBarcodeLabelItem {
-  id: string | number;
+  id: string;
   title: string;
   sku: string;
   barcode: string;
   price: number;
   mrp?: number;
+  labelType: 'PRODUCT' | 'VARIANT' | 'PACK_UNIT';
   quantity: number;
 }
 
 type Props = {
-  products: IProductList[];
+  products: Array<IProductList | IViewProduct>;
+};
+
+const buildItemsForProduct = (p: IProductList | IViewProduct): IBarcodeLabelItem[] => {
+  const list: IBarcodeLabelItem[] = [];
+  const viewProd = p as IViewProduct;
+  const activeVariants = (viewProd.variants || []).filter(
+    (v) => v.is_active !== false,
+  );
+
+  if (activeVariants.length > 0) {
+    activeVariants.forEach((v) => {
+      list.push({
+        id: `var-${p.id}-${v.id || v.sku}`,
+        title: `${p.title} — ${v.variant_name}`,
+        sku: v.sku,
+        barcode: v.barcode || v.sku,
+        price: Number(v.special_price || v.price || 0),
+        mrp: v.mrp ? Number(v.mrp) : undefined,
+        labelType: 'VARIANT',
+        quantity: 1,
+      });
+    });
+  } else {
+    list.push({
+      id: `prod-${p.id}`,
+      title: p.title,
+      sku: p.sku,
+      barcode: p.barcode || p.sku,
+      price: Number(p.special_price || p.base_price || 0),
+      mrp: p.mrp ? Number(p.mrp) : undefined,
+      labelType: 'PRODUCT',
+      quantity: 1,
+    });
+  }
+
+  (p.product_units || [])
+    .filter((u) => u.is_active !== false && Boolean(u.barcode?.trim()))
+    .forEach((u) => {
+      list.push({
+        id: `unit-${p.id}-${u.id || u.unit_id}`,
+        title: `${p.title} (${u.unit_code || u.unit_name || 'Pack'})`,
+        sku: p.sku,
+        barcode: String(u.barcode).trim(),
+        price: Number(u.selling_price || 0),
+        labelType: 'PACK_UNIT',
+        quantity: 0,
+      });
+    });
+
+  return list;
 };
 
 const BarcodeSvg = ({
@@ -64,24 +119,67 @@ const BarcodeSvg = ({
 
 const BarcodeLabelModal = ({ products }: Props) => {
   const printRef = useRef<HTMLDivElement | null>(null);
+  const { data: appConfigData } = useGetAppConfigListQuery();
+  const [triggerGetSingleProduct] = useLazyGetSingleProductQuery();
   const [layoutMode, setLayoutMode] = useState<'THERMAL' | 'A4'>('THERMAL');
   const [storeHeader, setStoreHeader] = useState<string>('AssetFlow');
+  const [headerTouched, setHeaderTouched] = useState<boolean>(false);
   const [showStoreName, setShowStoreName] = useState<boolean>(true);
   const [showTitle, setShowTitle] = useState<boolean>(true);
   const [showPrice, setShowPrice] = useState<boolean>(true);
   const [showMrp, setShowMrp] = useState<boolean>(false);
+  const [isLoadingDetails, setIsLoadingDetails] = useState<boolean>(false);
 
   const [items, setItems] = useState<IBarcodeLabelItem[]>(() =>
-    products.map((p) => ({
-      id: p.id,
-      title: p.title,
-      sku: p.sku,
-      barcode: p.barcode || p.sku,
-      price: Number(p.special_price || p.base_price || 0),
-      mrp: p.mrp ? Number(p.mrp) : undefined,
-      quantity: 1,
-    })),
+    products.flatMap((p) => buildItemsForProduct(p)),
   );
+
+  useEffect(() => {
+    const companyName = appConfigData?.data?.company_name?.trim();
+    if (companyName && !headerTouched) {
+      setStoreHeader(companyName);
+    }
+  }, [appConfigData?.data?.company_name, headerTouched]);
+
+  useEffect(() => {
+    const productsNeedingDetails = products.filter((p) => {
+      const hasVariantsFlag = Boolean(
+        p.has_variants || Number(p.variants_count || 0) > 0,
+      );
+      const alreadyLoaded = Boolean((p as IViewProduct).variants);
+      return hasVariantsFlag && !alreadyLoaded;
+    });
+
+    if (productsNeedingDetails.length === 0) return;
+
+    let cancelled = false;
+    setIsLoadingDetails(true);
+
+    Promise.all(
+      productsNeedingDetails.map((p) =>
+        triggerGetSingleProduct(p.id)
+          .unwrap()
+          .then((res) => res.data)
+          .catch(() => p),
+      ),
+    ).then((loadedList) => {
+      if (cancelled) return;
+      const loadedMap = new Map<string, IProductList | IViewProduct>();
+      loadedList.forEach((item) => {
+        if (item) loadedMap.set(String(item.id), item);
+      });
+      setItems(
+        products.flatMap((p) =>
+          buildItemsForProduct(loadedMap.get(String(p.id)) || p),
+        ),
+      );
+      setIsLoadingDetails(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [products, triggerGetSingleProduct]);
 
   const expandedLabels = useMemo(() => {
     const list: IBarcodeLabelItem[] = [];
@@ -99,7 +197,7 @@ const BarcodeLabelModal = ({ products }: Props) => {
     documentTitle: 'Product-Barcode-Labels',
   });
 
-  const updateItemQty = (id: string | number, qty: number) => {
+  const updateItemQty = (id: string, qty: number) => {
     setItems((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, quantity: Math.max(0, qty) } : item,
@@ -122,7 +220,10 @@ const BarcodeLabelModal = ({ products }: Props) => {
           <Input
             size='small'
             value={storeHeader}
-            onChange={(e) => setStoreHeader(e.target.value)}
+            onChange={(e) => {
+              setHeaderTouched(true);
+              setStoreHeader(e.target.value);
+            }}
             placeholder='Store Name'
             style={{ width: 150 }}
           />
@@ -153,41 +254,64 @@ const BarcodeLabelModal = ({ products }: Props) => {
         </Space>
       </Flex>
 
-      <Table<IBarcodeLabelItem>
-        dataSource={items}
-        rowKey='id'
-        size='small'
-        bordered
-        pagination={false}
-        columns={[
-          { title: 'Product', dataIndex: 'title', key: 'title' },
-          { title: 'SKU', dataIndex: 'sku', key: 'sku', width: 140 },
-          { title: 'Barcode Value', dataIndex: 'barcode', key: 'barcode', width: 160 },
-          {
-            title: 'Price',
-            dataIndex: 'price',
-            key: 'price',
-            width: 100,
-            render: (val: number) => `৳${val.toFixed(2)}`,
-          },
-          {
-            title: 'Label Qty',
-            dataIndex: 'quantity',
-            key: 'quantity',
-            width: 110,
-            render: (qty: number, record) => (
-              <InputNumber
-                min={0}
-                max={200}
-                value={qty}
-                onChange={(val) => updateItemQty(record.id, Number(val || 0))}
-                size='small'
-                style={{ width: '100%' }}
-              />
-            ),
-          },
-        ]}
-      />
+      <Spin spinning={isLoadingDetails}>
+        <Table<IBarcodeLabelItem>
+          dataSource={items}
+          rowKey='id'
+          size='small'
+          bordered
+          pagination={false}
+          scroll={{ x: true }}
+          columns={[
+            { title: 'Product / Variant', dataIndex: 'title', key: 'title' },
+            {
+              title: 'Type',
+              dataIndex: 'labelType',
+              key: 'labelType',
+              width: 100,
+              render: (val: IBarcodeLabelItem['labelType']) => (
+                <Tag
+                  color={
+                    val === 'VARIANT'
+                      ? 'purple'
+                      : val === 'PACK_UNIT'
+                        ? 'cyan'
+                        : 'blue'
+                  }
+                >
+                  {val}
+                </Tag>
+              ),
+            },
+            { title: 'SKU', dataIndex: 'sku', key: 'sku', width: 130 },
+            { title: 'Barcode Value', dataIndex: 'barcode', key: 'barcode', width: 150 },
+            {
+              title: 'Price',
+              dataIndex: 'price',
+              key: 'price',
+              width: 95,
+              render: (val: number) => `৳${val.toFixed(2)}`,
+            },
+            {
+              title: 'Label Qty',
+              dataIndex: 'quantity',
+              key: 'quantity',
+              width: 105,
+              render: (qty: number, record) => (
+                <InputNumber
+                  min={0}
+                  max={200}
+                  precision={0}
+                  value={qty}
+                  onChange={(val) => updateItemQty(record.id, Number(val || 0))}
+                  size='small'
+                  style={{ width: '100%' }}
+                />
+              ),
+            },
+          ]}
+        />
+      </Spin>
 
       <Divider style={{ margin: '8px 0' }} />
 

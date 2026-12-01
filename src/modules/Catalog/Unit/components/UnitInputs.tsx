@@ -27,7 +27,10 @@ const UnitInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='Unit Name'
           placeholder='e.g. Pieces, Kilogram'
           required
-          rules={[{ max: 50, message: 'Unit name must be 50 characters or less' }]}
+          rules={[
+            { whitespace: true, message: 'Unit name cannot be empty' },
+            { max: 50, message: 'Unit name must be 50 characters or less' },
+          ]}
           md={12}
         />
         <FormInputText
@@ -35,12 +38,17 @@ const UnitInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='Unit Code'
           placeholder='e.g. PCS, KG, BOX'
           required
-          rules={[{ max: 20, message: 'Unit code must be 20 characters or less' }]}
+          rules={[
+            { whitespace: true, message: 'Unit code cannot be empty' },
+            { max: 20, message: 'Unit code must be 20 characters or less' },
+          ]}
           md={12}
         />
         <FormInputSelect
           name='allow_decimal'
           label='Allow Decimal Quantity'
+          required
+          allowClear={false}
           md={12}
           options={[
             { label: 'No', value: false },
@@ -50,6 +58,8 @@ const UnitInputs = ({ onFinish, loading, form, editMode }: Props) => {
         <FormInputSelect
           name='status'
           label='Status'
+          required
+          allowClear={false}
           md={12}
           options={[
             { label: 'ACTIVE', value: 'ACTIVE' },

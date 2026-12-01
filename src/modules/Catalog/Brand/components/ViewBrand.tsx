@@ -1,4 +1,4 @@
-import { Card, Descriptions, Spin, Tag, Typography } from 'antd';
+import { Card, Col, Descriptions, Row, Spin, Statistic, Tag, Typography } from 'antd';
 import { useGetSingleBrandQuery } from '../api/brandEndpoints';
 import { dateAndTimeFormat } from '../../../../common/utils/helper.function';
 import { CustomImage } from '../../../../common/components/Image';
@@ -23,13 +23,57 @@ const ViewBrand = ({ id }: Props) => {
     return null;
   }
 
+  const summary = brand.summary;
+
   return (
     <Card className='modal-container'>
+      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+        <Col xs={12} sm={6}>
+          <Card size='small'>
+            <Statistic
+              title='Total Products'
+              value={summary?.total_products ?? brand.products_count ?? 0}
+            />
+          </Card>
+        </Col>
+        <Col xs={12} sm={6}>
+          <Card size='small'>
+            <Statistic
+              title='Stock Qty'
+              value={summary?.total_stock_qty ?? 0}
+              precision={2}
+            />
+          </Card>
+        </Col>
+        <Col xs={12} sm={6}>
+          <Card size='small'>
+            <Statistic
+              title='Stock Value'
+              value={summary?.total_stock_value ?? 0}
+              prefix='৳'
+              precision={2}
+            />
+          </Card>
+        </Col>
+        <Col xs={12} sm={6}>
+          <Card size='small'>
+            <Statistic
+              title='Total Sales'
+              value={summary?.total_sales_amount ?? 0}
+              prefix='৳'
+              precision={2}
+            />
+            <Typography.Text type='secondary' style={{ fontSize: 12 }}>
+              Sold Qty: {Number(summary?.total_sold_qty ?? 0).toLocaleString()}
+            </Typography.Text>
+          </Card>
+        </Col>
+      </Row>
+
       <Descriptions bordered column={2}>
-        <Descriptions.Item label='Brand Name' span={2}>
+        <Descriptions.Item label='Brand Name'>
           <strong>{brand.name}</strong>
         </Descriptions.Item>
-        <Descriptions.Item label='Slug'>{brand.slug}</Descriptions.Item>
         <Descriptions.Item label='Status'>
           <Tag color={brand.status === 'ACTIVE' ? 'green' : 'red'}>
             {brand.status}
@@ -37,18 +81,22 @@ const ViewBrand = ({ id }: Props) => {
         </Descriptions.Item>
         <Descriptions.Item label='Official Website' span={2}>
           {brand.website ? (
-            <Typography.Link href={brand.website} target='_blank'>
+            <Typography.Link
+              href={brand.website}
+              target='_blank'
+              rel='noopener noreferrer'
+            >
               {brand.website}
             </Typography.Link>
           ) : (
             'N/A'
           )}
         </Descriptions.Item>
-        <Descriptions.Item label='Products Count'>
-          {brand.products_count ?? 0}
-        </Descriptions.Item>
         <Descriptions.Item label='Created At'>
           {brand.created_at ? dateAndTimeFormat(brand.created_at) : 'N/A'}
+        </Descriptions.Item>
+        <Descriptions.Item label='Updated At'>
+          {brand.updated_at ? dateAndTimeFormat(brand.updated_at) : 'N/A'}
         </Descriptions.Item>
         <Descriptions.Item label='Brand Logo' span={2}>
           <CustomImage

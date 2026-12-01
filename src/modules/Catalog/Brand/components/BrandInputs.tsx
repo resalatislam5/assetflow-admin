@@ -29,7 +29,10 @@ const BrandInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='Brand Name'
           placeholder='Enter brand name'
           required
-          rules={[{ max: 150, message: 'Brand name must be 150 characters or less' }]}
+          rules={[
+            { whitespace: true, message: 'Brand name cannot be blank' },
+            { max: 150, message: 'Brand name must be 150 characters or less' },
+          ]}
           md={12}
         />
         <FormInputText

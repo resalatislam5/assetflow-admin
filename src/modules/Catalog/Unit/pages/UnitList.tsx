@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Col, Select, Space, Tag } from 'antd';
 import { openModal } from '../../../../app/features/modalSlice';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
@@ -23,6 +24,7 @@ const UnitList = () => {
   const { query, setQuery } = useQueryParams<IUnitQuery>();
   const { data, isLoading, isFetching } = useGetUnitListQuery(query);
   const [deleteUnit, { isLoading: isDeleting }] = useDeleteUnitMutation();
+  const [deletingId, setDeletingId] = useState<string | number | null>(null);
 
   return (
     <ContainerLayout
@@ -124,8 +126,11 @@ const UnitList = () => {
                 />
                 <DeleteButton
                   can_delete={can_delete}
-                  onClick={() => deleteUnit(record.id)}
-                  loading={isDeleting}
+                  onClick={() => {
+                    setDeletingId(record.id);
+                    deleteUnit(record.id).finally(() => setDeletingId(null));
+                  }}
+                  loading={isDeleting && deletingId === record.id}
                 />
               </Space>
             ),

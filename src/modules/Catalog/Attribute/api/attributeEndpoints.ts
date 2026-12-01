@@ -40,14 +40,22 @@ const attributeEndpoints = api.injectEndpoints({
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: () => [CREATE_TAG('ATTRIBUTE')],
+      invalidatesTags: () => [
+        CREATE_TAG('ATTRIBUTE'),
+        CREATE_TAG('CATEGORY'),
+        CREATE_TAG('PRODUCT'),
+      ],
     }),
     deleteAttribute: build.mutation<Response<string>, string | number>({
       query: (id) => ({
         url: `/admin/attributes/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: () => [CREATE_TAG('ATTRIBUTE')],
+      invalidatesTags: () => [
+        CREATE_TAG('ATTRIBUTE'),
+        CREATE_TAG('CATEGORY'),
+        CREATE_TAG('PRODUCT'),
+      ],
     }),
   }),
 });

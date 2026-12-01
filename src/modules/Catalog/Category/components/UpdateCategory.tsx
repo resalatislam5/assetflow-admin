@@ -44,6 +44,16 @@ const UpdateCategory = ({ id }: Props) => {
     };
     const formData = sanitizeFormData(payload, { fileKeys: ['image'] });
 
+    if (values.parent_id === undefined || values.parent_id === null) {
+      formData.set('parent_id', '');
+    }
+    if (values.description === undefined || values.description === null) {
+      formData.set('description', '');
+    }
+    if (values.display_order === undefined || values.display_order === null) {
+      formData.set('display_order', '0');
+    }
+
     updateCategory({ body: formData, id });
   };
 

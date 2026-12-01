@@ -5,7 +5,6 @@ import type {
   ICreateCategory,
   ICategoryList,
   ICategoryQuery,
-  ICategoryTreeItem,
   IViewCategory,
 } from '../types/categoryTypes';
 
@@ -15,12 +14,6 @@ const categoryEndpoints = api.injectEndpoints({
       query: (query) => ({
         url: '/admin/categories',
         params: query,
-      }),
-      providesTags: () => [CREATE_TAG('CATEGORY')],
-    }),
-    getCategoryTree: build.query<Response<ICategoryTreeItem[]>, void>({
-      query: () => ({
-        url: '/admin/categories/tree',
       }),
       providesTags: () => [CREATE_TAG('CATEGORY')],
     }),
@@ -61,7 +54,6 @@ const categoryEndpoints = api.injectEndpoints({
 
 export const {
   useGetCategoryListQuery,
-  useGetCategoryTreeQuery,
   useGetSingleCategoryQuery,
   useCreateCategoryMutation,
   useUpdateCategoryMutation,

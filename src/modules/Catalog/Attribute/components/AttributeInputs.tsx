@@ -11,12 +11,13 @@ import {
   Typography,
   type FormInstance,
 } from 'antd';
+import { useEffect } from 'react';
 import {
   FormInputSelect,
   FormInputText,
 } from '../../../../common/Form/FormIInput';
 import FromSubmit from '../../../../common/Button/FromSubmit';
-import type { ICreateAttribute } from '../types/attributeTypes';
+import type { IAttributeValue, ICreateAttribute } from '../types/attributeTypes';
 
 type Props = {
   onFinish: (values: ICreateAttribute) => void;
@@ -31,6 +32,31 @@ const AttributeInputs = ({ onFinish, loading, form, editMode }: Props) => {
   const attrType = Form.useWatch('type', form);
   const watchedValues = Form.useWatch('values', form) || [];
 
+  useEffect(() => {
+    if (!attrType) return;
+    const currentValues: IAttributeValue[] = form.getFieldValue('values') || [];
+    if (!currentValues.length) return;
+    if (attrType === 'COLOR') {
+      const needsInit = currentValues.some((v) => v && !v.color_code);
+      if (needsInit) {
+        form.setFieldsValue({
+          values: currentValues.map((v) =>
+            v ? { ...v, color_code: v.color_code || '#1677ff' } : v,
+          ),
+        });
+      }
+    } else {
+      const hasColorCodes = currentValues.some((v) => Boolean(v?.color_code));
+      if (hasColorCodes) {
+        form.setFieldsValue({
+          values: currentValues.map((v) =>
+            v ? { ...v, color_code: undefined } : v,
+          ),
+        });
+      }
+    }
+  }, [attrType, form]);
+
   return (
     <Form<ICreateAttribute>
       form={form}
@@ -44,7 +70,10 @@ const AttributeInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='Attribute Name'
           placeholder='e.g. Color, Size, Storage'
           required
-          rules={[{ max: 100, message: 'Attribute name must be 100 characters or less' }]}
+          rules={[
+            { whitespace: true, message: 'Attribute name cannot be empty' },
+            { max: 100, message: 'Attribute name must be 100 characters or less' },
+          ]}
           md={12}
         />
         <FormInputSelect
@@ -65,8 +94,28 @@ const AttributeInputs = ({ onFinish, loading, form, editMode }: Props) => {
               ? 'Suggested Values (Optional for Text Type)'
               : 'Attribute Values'}
           </Typography.Text>
-          <Form.List name='values'>
-            {(fields, { add, remove }) => (
+          <Form.List
+            name='values'
+            rules={[
+              {
+                validator: async (_, valList: IAttributeValue[] | undefined) => {
+                  const currentType = form.getFieldValue('type') || 'SELECT';
+                  if (currentType === 'TEXT') return;
+                  const nonEmpty = (valList || []).filter((v) =>
+                    Boolean(v?.value?.trim()),
+                  );
+                  if (nonEmpty.length === 0) {
+                    return Promise.reject(
+                      new Error(
+                        'At least one attribute value is required for this attribute type',
+                      ),
+                    );
+                  }
+                },
+              },
+            ]}
+          >
+            {(fields, { add, remove }, { errors }) => (
               <>
                 {fields.map(({ key, name, ...restField }, idx) => (
                   <Space
@@ -74,11 +123,15 @@ const AttributeInputs = ({ onFinish, loading, form, editMode }: Props) => {
                     style={{ display: 'flex', marginBottom: 8 }}
                     align='baseline'
                   >
+                    <Form.Item {...restField} name={[name, 'id']} hidden />
                     <Form.Item
                       {...restField}
                       name={[name, 'value']}
                       rules={[
                         { required: attrType !== 'TEXT', message: 'Value is required' },
+                        ...(attrType !== 'TEXT'
+                          ? [{ whitespace: true, message: 'Value cannot be empty' }]
+                          : []),
                         { max: 150, message: 'Max 150 chars' },
                         {
                           validator: (_, val: string) => {
@@ -140,20 +193,31 @@ const AttributeInputs = ({ onFinish, loading, form, editMode }: Props) => {
                       initialValue={idx}
                       style={{ marginBottom: 0, width: 100 }}
                     >
-                      <InputNumber min={0} placeholder='Order' style={{ width: '100%' }} />
+                      <InputNumber
+                        min={0}
+                        precision={0}
+                        placeholder='Order'
+                        style={{ width: '100%' }}
+                      />
                     </Form.Item>
                     <Button
                       type='text'
                       danger
+                      disabled={attrType !== 'TEXT' && fields.length <= 1}
                       icon={<DeleteOutlined />}
                       onClick={() => remove(name)}
                     />
                   </Space>
                 ))}
+                <Form.ErrorList errors={errors} />
                 <Button
                   type='dashed'
                   onClick={() =>
-                    add({ value: '', display_order: fields.length })
+                    add({
+                      value: '',
+                      color_code: attrType === 'COLOR' ? '#1677ff' : undefined,
+                      display_order: fields.length,
+                    })
                   }
                   block
                   icon={<PlusOutlined />}

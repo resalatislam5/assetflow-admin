@@ -16,7 +16,6 @@ export interface ICreateAttribute {
 export interface IAttributeList {
   id: number | string;
   name: string;
-  slug: string;
   type: TAttributeType;
   values_count?: number;
   values?: IAttributeValue[];

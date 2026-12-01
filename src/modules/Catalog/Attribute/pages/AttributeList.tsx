@@ -68,12 +68,7 @@ const AttributeList = () => {
             dataIndex: 'name',
             key: 'name',
             title: 'Attribute Name',
-            render: (text: string, record: IAttributeList) => (
-              <div>
-                <strong>{text}</strong>
-                <div style={{ fontSize: 12, color: '#8c8c8c' }}>{record.slug}</div>
-              </div>
-            ),
+            render: (text: string) => <strong>{text}</strong>,
           },
           {
             dataIndex: 'type',

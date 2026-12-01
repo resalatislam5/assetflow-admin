@@ -12,6 +12,7 @@ import {
   useGetAccountSelectQuery,
   useGetAccountHeadTreeQuery,
   useGetAccountHeadSelectQuery,
+  useGetAttributeSelectQuery,
   useGetBrandSelectQuery,
   useGetCategorySelectQuery,
   useGetCategoryTreeSelectQuery,
@@ -251,21 +252,36 @@ export const SelectCategory = (
 const transformCategoryTree = (
   nodes?: ICategoryTreeNode[],
   excludeId?: string | number,
-): TreeSelectProps['treeData'] => {
+): NonNullable<TreeSelectProps['treeData']> => {
   if (!nodes?.length) return [];
-  return nodes
-    .filter(
-      (node) =>
-        (!excludeId || String(node.id) !== String(excludeId)) &&
-        node.is_active !== false,
-    )
-    .map((node) => ({
+  const result: NonNullable<TreeSelectProps['treeData']> = [];
+  for (const node of nodes) {
+    if (excludeId && String(node.id) === String(excludeId)) {
+      continue;
+    }
+    const children = transformCategoryTree(node.children, excludeId);
+    if (node.is_active === false) {
+      if (children.length > 0) {
+        result.push({
+          title: `${node.name} (Inactive)`,
+          label: node.name,
+          value: Number(node.id),
+          key: Number(node.id),
+          disabled: true,
+          children,
+        });
+      }
+      continue;
+    }
+    result.push({
       title: node.name,
       label: node.name,
       value: Number(node.id),
       key: Number(node.id),
-      children: transformCategoryTree(node.children, excludeId),
-    }));
+      children,
+    });
+  }
+  return result;
 };
 
 export const TreeSelectCategory = (props: TreeSelectHeadProps) => {
@@ -394,6 +410,27 @@ export const SelectUnit = ({
     },
     defaultLabel: 'Unit',
     defaultName: 'unit_id',
+    options,
+    isLoading,
+  });
+};
+
+export const SelectAttribute = (props: SelectItemProps) => {
+  const { data, isLoading } = useGetAttributeSelectQuery();
+  const options = data?.data?.length
+    ? data.data.map((attr) => ({
+        label: `${attr.name} (${attr.type})`,
+        value: Number(attr.id),
+      }))
+    : [];
+
+  return renderCustomSelect({
+    props: {
+      mode: 'multiple',
+      ...props,
+    },
+    defaultLabel: 'Variant Attributes',
+    defaultName: 'attribute_ids',
     options,
     isLoading,
   });
