@@ -1,4 +1,4 @@
-import { Button, Space, Tag } from 'antd';
+import { Button, Card, Col, Row, Space, Statistic, Switch, Tag } from 'antd';
 import { openModal } from '../../../../app/features/modalSlice';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import AntTable from '../../../../common/Table/AntTable';
@@ -12,6 +12,8 @@ import useCheckPermission from '../../../../common/hooks/useCheckPermission';
 import {
   useDeleteCouponMutation,
   useGetCouponListQuery,
+  useGetCouponSummaryQuery,
+  useUpdateCouponStatusMutation,
 } from '../api/couponEndpoints';
 import CreateCoupon from '../components/CreateCoupon';
 import UpdateCoupon from '../components/UpdateCoupon';
@@ -24,7 +26,11 @@ const CouponList = () => {
   const dispatch = useAppDispatch();
   const { query } = useQueryParams();
   const { data, isLoading, isFetching } = useGetCouponListQuery(query);
+  const { data: summaryData } = useGetCouponSummaryQuery();
   const [deleteCoupon, { isLoading: isDeleting }] = useDeleteCouponMutation();
+  const [updateCouponStatus, { isLoading: isUpdatingStatus }] =
+    useUpdateCouponStatusMutation();
+  const summary = summaryData?.data;
 
   return (
     <ContainerLayout
@@ -41,6 +47,20 @@ const CouponList = () => {
       title='Coupon List'
       options={{ showButton: can_create }}
     >
+      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+        <Col xs={12} md={6}>
+          <Card size='small'><Statistic title='Total Coupons' value={summary?.total_coupons ?? 0} /></Card>
+        </Col>
+        <Col xs={12} md={6}>
+          <Card size='small'><Statistic title='Active Coupons' value={summary?.active_coupons ?? 0} /></Card>
+        </Col>
+        <Col xs={12} md={6}>
+          <Card size='small'><Statistic title='Expired Coupons' value={summary?.expired_coupons ?? 0} /></Card>
+        </Col>
+        <Col xs={12} md={6}>
+          <Card size='small'><Statistic title='Total Redemptions' value={summary?.total_usages ?? 0} /></Card>
+        </Col>
+      </Row>
       <AntTable<ICouponList>
         dataSource={data?.data || []}
         rowKey='id'
@@ -127,10 +147,17 @@ const CouponList = () => {
             key: 'is_active',
             title: 'Status',
             width: 100,
-            render: (active: boolean) => (
-              <Tag color={active ? 'green' : 'red'}>
-                {active ? 'ACTIVE' : 'INACTIVE'}
-              </Tag>
+            render: (active: boolean, record: ICouponList) => (
+              <Switch
+                checked={active}
+                checkedChildren='ACTIVE'
+                unCheckedChildren='INACTIVE'
+                loading={isUpdatingStatus}
+                disabled={!can_update}
+                onChange={(is_active) =>
+                  void updateCouponStatus({ id: record.id, is_active })
+                }
+              />
             ),
           },
           {

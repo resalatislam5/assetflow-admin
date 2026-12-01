@@ -110,6 +110,16 @@ const PromotionList = () => {
             render: (type: CampaignPromoType) => getPromoTypeTag(type),
           },
           {
+            dataIndex: 'target_type',
+            key: 'target_type',
+            title: 'Target',
+            width: 130,
+            render: (targetType: string) =>
+              targetType === 'BILL_TOTAL'
+                ? 'Entire Bill'
+                : targetType,
+          },
+          {
             title: 'Reward / Discount',
             key: 'discount',
             width: 170,

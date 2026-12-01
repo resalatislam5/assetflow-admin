@@ -8,6 +8,8 @@ export interface ILoyaltyPointConfig {
   redemption_amount: number;
   min_points_to_redeem: number;
   max_discount_percentage: number;
+  point_expiry_months: number;
+  point_expiry_mode: PointExpiryMode;
   updated_by?: number | string;
   created_at?: string;
   updated_at?: string;
@@ -22,7 +24,11 @@ export interface IUpdateLoyaltyPointConfig {
   redemption_amount: number;
   min_points_to_redeem: number;
   max_discount_percentage: number;
+  point_expiry_months: number;
+  point_expiry_mode: PointExpiryMode;
 }
+
+export type PointExpiryMode = 'PER_EARNING' | 'ROLLING';
 
 export interface ICustomerPoint {
   id: number | string;
@@ -48,15 +54,17 @@ export interface IPointTransaction {
   customer_phone?: string;
   invoice_id?: number | string;
   invoice_number?: string;
+  source_transaction_id?: number | string;
   order_id?: number | string;
   order_number?: string;
   type: PointTransactionType;
   points: number;
-  amount?: number;
   balance_after: number;
+  amount?: number;
   remarks?: string;
   description?: string;
   admin_name?: string;
+  expires_at?: string | null;
   created_at: string;
 }
 

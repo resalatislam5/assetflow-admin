@@ -70,6 +70,11 @@ const ViewCoupon = ({ id }: Props) => {
             {coupon.requires_manager_approval ? 'Required' : 'Not Required'}
           </Tag>
         </Descriptions.Item>
+        <Descriptions.Item label='Campaign Stacking'>
+          <Tag color={coupon.stackable_with_campaign ? 'green' : 'default'}>
+            {coupon.stackable_with_campaign ? 'Allowed' : 'Not Allowed'}
+          </Tag>
+        </Descriptions.Item>
         <Descriptions.Item label='Total Usages'>
           <strong>{coupon.usage_count}</strong> / {coupon.usage_limit_total ? coupon.usage_limit_total : 'Unlimited'}
         </Descriptions.Item>

@@ -118,6 +118,13 @@ const OrderDetailPage = () => {
           Number(order.grand_total_amount || 0) -
             Number(order.paid_amount || 0),
         );
+  const campaignDiscount = Number(order.campaign_discount_amount || 0);
+  const couponDiscount = Number(order.coupon_discount_amount || 0);
+  const otherDiscount = Math.max(
+    0,
+    Number(order.discount_amount || 0) - campaignDiscount - couponDiscount,
+  );
+  const hasDiscountBreakdown = campaignDiscount > 0 || couponDiscount > 0;
 
   const displayNum =
     order.invoice_number || order.order_number || `#${order.id}`;
@@ -297,13 +304,38 @@ const OrderDetailPage = () => {
               <strong>Shipping Fee:</strong> ৳
               {Number(order.shipping_amount || 0).toLocaleString()}
             </p>
-            {Number(order.discount_amount || 0) > 0 && (
+            {hasDiscountBreakdown ? (
+              <>
+                {campaignDiscount > 0 && (
+                  <p style={{ color: '#389e0d' }}>
+                    <strong>
+                      Campaign Discount{order.promotion_name ? ` (${order.promotion_name})` : ''}:
+                    </strong>{' '}
+                    -৳{campaignDiscount.toLocaleString()}
+                  </p>
+                )}
+                {couponDiscount > 0 && (
+                  <p style={{ color: '#389e0d' }}>
+                    <strong>
+                      Coupon Discount{order.coupon_code ? ` (${order.coupon_code})` : ''}:
+                    </strong>{' '}
+                    -৳{couponDiscount.toLocaleString()}
+                  </p>
+                )}
+                {otherDiscount > 0 && (
+                  <p style={{ color: '#389e0d' }}>
+                    <strong>Other Discount:</strong> -৳
+                    {otherDiscount.toLocaleString()}
+                  </p>
+                )}
+              </>
+            ) : Number(order.discount_amount || 0) > 0 ? (
               <p style={{ color: '#389e0d' }}>
                 <strong>Discount:</strong> -৳
                 {Number(order.discount_amount).toLocaleString()}
                 {order.coupon_code && ` (${order.coupon_code})`}
               </p>
-            )}
+            ) : null}
             {Number(order.points_discount_amount || 0) > 0 && (
               <p style={{ color: '#722ed1' }}>
                 <strong>Points Discount:</strong> -৳

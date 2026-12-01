@@ -18,8 +18,8 @@ const CreateCoupon = () => {
       end_date: values.end_date
         ? dayjs(values.end_date).format('YYYY-MM-DD')
         : '',
-      branch_id: values.branch_id ? Number(values.branch_id) : undefined,
-      warehouse_id: values.warehouse_id ? Number(values.warehouse_id) : undefined,
+      branch_id: values.branch_id ? Number(values.branch_id) : null,
+      warehouse_id: values.warehouse_id ? Number(values.warehouse_id) : null,
       min_item_quantity: values.min_item_quantity ? Number(values.min_item_quantity) : 1,
       usage_limit_total: values.usage_limit_total ? Number(values.usage_limit_total) : undefined,
       usage_limit_per_customer: values.usage_limit_per_customer ? Number(values.usage_limit_per_customer) : 1,

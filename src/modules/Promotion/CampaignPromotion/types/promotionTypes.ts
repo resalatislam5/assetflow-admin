@@ -4,10 +4,14 @@ export type CampaignPromoType =
   | 'BUY_X_GET_Y'
   | 'BILL_TOTAL_DISCOUNT';
 
+export type CampaignTargetType = 'PRODUCT' | 'CATEGORY' | 'BRAND' | 'BILL_TOTAL';
+
 export interface IPromotionList {
   id: number;
   name: string;
   promo_type: CampaignPromoType;
+  target_type: CampaignTargetType;
+  target_ids?: number[];
   buy_quantity?: number;
   get_quantity?: number;
   discount_percentage?: number;
@@ -23,6 +27,8 @@ export interface IPromotionList {
 export interface ICreatePromotion {
   name: string;
   promo_type: CampaignPromoType;
+  target_type: CampaignTargetType;
+  target_ids: number[];
   buy_quantity?: number;
   get_quantity?: number;
   discount_percentage?: number;

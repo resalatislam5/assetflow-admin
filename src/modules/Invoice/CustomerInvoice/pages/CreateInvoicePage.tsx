@@ -26,7 +26,7 @@ const CreateOrderPage = () => {
     }
   }, [selectedBranchId, selectedWarehouseId, form]);
 
-  const onFinish = (values: ICreateOrder) => {
+  const onFinish = async (values: ICreateOrder): Promise<boolean> => {
     const addressSnapshot = {
       recipient_name: values.recipient_name,
       recipient_phone: values.recipient_phone,
@@ -77,6 +77,7 @@ const CreateOrderPage = () => {
         ? Number(values.points_to_redeem)
         : undefined,
       coupon_code: values.coupon_code || '',
+      coupon_approval_pin: values.coupon_approval_pin,
       customer_notes: values.customer_notes || '',
       admin_notes: values.admin_notes || '',
       items: formattedItems,
@@ -84,12 +85,14 @@ const CreateOrderPage = () => {
       billing_address_snapshot: addressSnapshot,
     };
 
-    createOrder(payload)
-      .unwrap()
-      .then(() => {
-        form.resetFields();
-        navigate('/invoices');
-      });
+    try {
+      await createOrder(payload).unwrap();
+      form.resetFields();
+      navigate('/invoices');
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   return (

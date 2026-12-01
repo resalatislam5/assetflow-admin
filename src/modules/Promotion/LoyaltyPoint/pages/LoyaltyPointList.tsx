@@ -1,5 +1,7 @@
-import { Button, Space, Tabs, Tag } from 'antd';
+import { Button, Dropdown, Space, Tabs, Tag, message } from 'antd';
+import { DownloadOutlined, SyncOutlined } from '@ant-design/icons';
 import { useState } from 'react';
+import * as XLSX from 'xlsx-js-style';
 import { openModal } from '../../../../app/features/modalSlice';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import AntTable from '../../../../common/Table/AntTable';
@@ -11,22 +13,32 @@ import {
   useGetLoyaltyPointConfigQuery,
   useGetCustomerPointsListQuery,
   useGetPointTransactionsListQuery,
+  useLazyGetPointTransactionsExportQuery,
+  useProcessExpiredPointsMutation,
 } from '../api/loyaltyPointEndpoints';
 import UpdateLoyaltyPointConfig from '../components/UpdateLoyaltyPointConfig';
 import AdjustPointsModal from '../components/AdjustPointsModal';
-import type { ICustomerPoint, IPointTransaction } from '../types/loyaltyPointTypes';
+import type {
+  ICustomerPoint,
+  IPointTransaction,
+  IPointTransactionQuery,
+} from '../types/loyaltyPointTypes';
 
 const LoyaltyPointList = () => {
   const { can_update } = useCheckPermission('LOYALTY_POINT');
   const dispatch = useAppDispatch();
   const { query } = useQueryParams();
   const [activeTab, setActiveTab] = useState('config');
+  const [isExporting, setIsExporting] = useState(false);
 
   const { data: configData } = useGetLoyaltyPointConfigQuery();
   const { data: customerData, isLoading: isCustomerLoading, isFetching: isCustomerFetching } =
     useGetCustomerPointsListQuery(query, { skip: activeTab !== 'customers' });
   const { data: txData, isLoading: isTxLoading, isFetching: isTxFetching } =
     useGetPointTransactionsListQuery(query, { skip: activeTab !== 'transactions' });
+  const [triggerExport] = useLazyGetPointTransactionsExportQuery();
+  const [processExpiredPoints, { isLoading: isProcessingExpiry }] =
+    useProcessExpiredPointsMutation();
 
   const config = configData?.data;
 
@@ -58,6 +70,54 @@ const LoyaltyPointList = () => {
     }
   };
 
+  const handleExportTransactions = async (bookType: 'xlsx' | 'csv') => {
+    setIsExporting(true);
+    try {
+      const exportQuery: IPointTransactionQuery = {
+        search: typeof query.search === 'string' ? query.search : undefined,
+        customer_id:
+          typeof query.customer_id === 'string' ||
+          typeof query.customer_id === 'number'
+            ? query.customer_id
+            : undefined,
+        invoice_id:
+          typeof query.invoice_id === 'string' ||
+          typeof query.invoice_id === 'number'
+            ? query.invoice_id
+            : undefined,
+        type: typeof query.type === 'string' ? query.type : undefined,
+      };
+      const result = await triggerExport(exportQuery).unwrap();
+      const rows = result.data.map((transaction) => ({
+        Date: dateAndTimeFormat(transaction.created_at),
+        Customer: transaction.customer_name || '',
+        CustomerCode: transaction.customer_code || '',
+        Type: transaction.type,
+        PointsChange: transaction.points,
+        BalanceAfter: transaction.balance_after,
+        Amount: Number(transaction.amount || 0),
+        Invoice: transaction.invoice_number || '',
+        ExpiresAt: transaction.expires_at
+          ? dateAndTimeFormat(transaction.expires_at)
+          : 'FOREVER',
+        Remarks: transaction.remarks || transaction.description || '',
+      }));
+      const worksheet = XLSX.utils.json_to_sheet(rows);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Reward Points');
+      XLSX.writeFile(
+        workbook,
+        `reward_points_transactions.${bookType}`,
+        { bookType },
+      );
+      if (result.total > result.data.length) {
+        message.warning('Export limited to the first 10,000 transactions.');
+      }
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
     <ContainerLayout
       title='Loyalty & Reward Points'
@@ -76,6 +136,11 @@ const LoyaltyPointList = () => {
           </Tag>
           <Tag color='orange' style={{ padding: '4px 10px', fontSize: 13 }}>
             Min to Redeem: {config?.min_points_to_redeem || 10} pts
+          </Tag>
+          <Tag color='cyan' style={{ padding: '4px 10px', fontSize: 13 }}>
+            Point Expiry: {config?.point_expiry_months
+              ? `${config.point_expiry_months} months`
+              : 'Never'}
           </Tag>
         </Space>
       </div>
@@ -168,6 +233,39 @@ const LoyaltyPointList = () => {
             key: 'transactions',
             label: 'Points Transaction Ledger',
             children: (
+              <>
+              <Space style={{ marginBottom: 16 }} wrap>
+                <Dropdown
+                  menu={{
+                    items: [
+                      {
+                        key: 'XLSX',
+                        label: 'Export All Filtered (Excel)',
+                        onClick: () => void handleExportTransactions('xlsx'),
+                      },
+                      {
+                        key: 'CSV',
+                        label: 'Export All Filtered (CSV)',
+                        onClick: () => void handleExportTransactions('csv'),
+                      },
+                    ],
+                  }}
+                  disabled={isExporting}
+                >
+                  <Button icon={<DownloadOutlined />} loading={isExporting}>
+                    Export Transactions
+                  </Button>
+                </Dropdown>
+                {can_update && (
+                  <Button
+                    icon={<SyncOutlined />}
+                    loading={isProcessingExpiry}
+                    onClick={() => void processExpiredPoints()}
+                  >
+                    Process Expired Points
+                  </Button>
+                )}
+              </Space>
               <AntTable<IPointTransaction>
                 dataSource={txData?.data || []}
                 rowKey='id'
@@ -222,6 +320,13 @@ const LoyaltyPointList = () => {
                     render: (bal: number) => `${bal} pts`,
                   },
                   {
+                    dataIndex: 'expires_at',
+                    key: 'expires_at',
+                    title: 'Expires At',
+                    render: (date?: string | null) =>
+                      date ? dateAndTimeFormat(date) : 'Never',
+                  },
+                  {
                     dataIndex: 'invoice_number',
                     key: 'invoice_number',
                     title: 'Invoice / Order Ref',
@@ -235,6 +340,7 @@ const LoyaltyPointList = () => {
                   },
                 ]}
               />
+              </>
             ),
           },
         ]}

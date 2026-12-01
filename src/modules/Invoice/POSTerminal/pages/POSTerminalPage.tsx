@@ -1734,7 +1734,6 @@ const POSTerminalPage = () => {
       <POSPaymentModal
         open={paymentModalOpen}
         onClose={() => setPaymentModalOpen(false)}
-        grandTotal={grandTotal}
         subtotal={subtotal}
         discountAmount={discountAmount}
         taxAmount={taxAmount}

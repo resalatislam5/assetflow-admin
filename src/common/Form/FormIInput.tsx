@@ -538,6 +538,9 @@ export const FormInputSelect = ({
   size = 'middle',
   onChange,
   allowClear = true,
+  mode,
+  showSearch,
+  optionFilterProp,
   defaultValue,
   ...rest
 }: FormInputSelectProps) => {
@@ -562,6 +565,9 @@ export const FormInputSelect = ({
           allowClear={allowClear}
           style={{ width: '100%' }}
           defaultValue={defaultValue}
+          mode={mode}
+          showSearch={showSearch}
+          optionFilterProp={optionFilterProp}
         />
       </Form.Item>
     </Col>

@@ -6,6 +6,7 @@ import type {
   ICouponList,
   ICouponQuery,
   ICouponSelect,
+  ICouponSummary,
   ICouponUsage,
   ICouponUsageQuery,
 } from '../types/couponTypes';
@@ -16,6 +17,12 @@ const couponEndpoints = api.injectEndpoints({
       query: (query) => ({
         url: '/admin/coupons',
         params: query,
+      }),
+      providesTags: () => [CREATE_TAG('COUPON')],
+    }),
+    getCouponSummary: build.query<Response<ICouponSummary>, void>({
+      query: () => ({
+        url: '/admin/coupons/summary',
       }),
       providesTags: () => [CREATE_TAG('COUPON')],
     }),
@@ -41,7 +48,7 @@ const couponEndpoints = api.injectEndpoints({
       }),
       providesTags: () => [CREATE_TAG('COUPON')],
     }),
-    createCoupon: build.mutation<Response<string>, ICreateCoupon>({
+    createCoupon: build.mutation<Response<{ id: number }>, ICreateCoupon>({
       query: (body) => ({
         url: '/admin/coupons',
         method: 'POST',
@@ -50,7 +57,7 @@ const couponEndpoints = api.injectEndpoints({
       invalidatesTags: () => [CREATE_TAG('COUPON')],
     }),
     updateCoupon: build.mutation<
-      Response<string>,
+      Response<{ id: number }>,
       { body: ICreateCoupon; id: string | number }
     >({
       query: ({ body, id }) => ({
@@ -60,10 +67,21 @@ const couponEndpoints = api.injectEndpoints({
       }),
       invalidatesTags: () => [CREATE_TAG('COUPON')],
     }),
-    deleteCoupon: build.mutation<Response<string>, string | number>({
+    deleteCoupon: build.mutation<Response<undefined>, string | number>({
       query: (id) => ({
         url: `/admin/coupons/${id}`,
         method: 'DELETE',
+      }),
+      invalidatesTags: () => [CREATE_TAG('COUPON')],
+    }),
+    updateCouponStatus: build.mutation<
+      Response<undefined>,
+      { id: string | number; is_active: boolean }
+    >({
+      query: ({ id, is_active }) => ({
+        url: `/admin/coupons/${id}/status`,
+        method: 'PATCH',
+        body: { is_active },
       }),
       invalidatesTags: () => [CREATE_TAG('COUPON')],
     }),
@@ -72,10 +90,12 @@ const couponEndpoints = api.injectEndpoints({
 
 export const {
   useGetCouponListQuery,
+  useGetCouponSummaryQuery,
   useGetCouponSelectQuery,
   useGetSingleCouponQuery,
   useGetCouponUsagesQuery,
   useCreateCouponMutation,
   useUpdateCouponMutation,
   useDeleteCouponMutation,
+  useUpdateCouponStatusMutation,
 } = couponEndpoints;

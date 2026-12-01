@@ -1,4 +1,5 @@
-import { Form, Row, type FormInstance } from 'antd';
+import { Col, Form, Input, Row, type FormInstance } from 'antd';
+import dayjs from 'dayjs';
 import FromSubmit from '../../../../common/Button/FromSubmit';
 import {
   FormInputDate,
@@ -37,6 +38,11 @@ const APPROVAL_OPTIONS = [
   { value: true, label: 'Yes (Requires Manager Approval)' },
 ];
 
+const STACKING_OPTIONS = [
+  { value: false, label: 'No, use the best single discount' },
+  { value: true, label: 'Yes, allow stacking with one campaign' },
+];
+
 const DAYS_OF_WEEK_OPTIONS = [
   { value: 0, label: 'Sunday' },
   { value: 1, label: 'Monday' },
@@ -48,6 +54,8 @@ const DAYS_OF_WEEK_OPTIONS = [
 ];
 
 const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
+  const discountType = Form.useWatch('discount_type', form);
+  const requiresApproval = Form.useWatch('requires_manager_approval', form);
   const { data: branchData } = useGetBranchListQuery({ limit: 100, skip: 0 });
   const { data: warehouseData } = useGetWarehouseSelectQuery();
 
@@ -74,6 +82,7 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
         usage_limit_per_customer: 1,
         member_only: false,
         requires_manager_approval: false,
+        stackable_with_campaign: false,
         is_active: true,
       }}
     >
@@ -83,6 +92,9 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
           label='Coupon Code'
           placeholder='e.g. SUMMER2026'
           required
+          rules={[
+            { min: 3, max: 50, message: 'Coupon Code must be 3 to 50 characters' },
+          ]}
           md={12}
           lg={8}
           xs={24}
@@ -92,6 +104,9 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
           label='Coupon Title'
           placeholder='e.g. Summer Super Saver'
           required
+          rules={[
+            { min: 3, max: 150, message: 'Coupon Title must be 3 to 150 characters' },
+          ]}
           md={12}
           lg={8}
           xs={24}
@@ -110,6 +125,7 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
           label='Discount Value'
           required
           min={0.01}
+          max={discountType === 'PERCENTAGE' ? 100 : undefined}
           placeholder='e.g. 10 or 100'
           md={12}
           lg={8}
@@ -127,7 +143,7 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
         <FormInputNumber
           name='max_discount_amount'
           label='Maximum Discount Cap (BDT )'
-          min={0}
+          min={0.01}
           placeholder='Optional maximum limit'
           md={12}
           lg={8}
@@ -137,6 +153,7 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
           name='min_item_quantity'
           label='Minimum Item Quantity'
           min={1}
+          precision={0}
           placeholder='e.g. 1'
           md={12}
           lg={8}
@@ -179,6 +196,33 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
           xs={24}
         />
         <FormInputSelect
+          name='stackable_with_campaign'
+          label='Campaign Stacking'
+          options={STACKING_OPTIONS}
+          required
+          md={12}
+          lg={8}
+          xs={24}
+        />
+        {requiresApproval && (
+          <Col xs={24} md={12} lg={8}>
+            <Form.Item
+              name='approval_pin'
+              label='Manager Approval PIN'
+              rules={[
+                { required: true, message: 'Manager Approval PIN is required' },
+                { pattern: /^\d{6}$/, message: 'Enter a 6-digit PIN' },
+              ]}
+            >
+              <Input.Password
+                maxLength={6}
+                inputMode='numeric'
+                placeholder={editMode ? 'Enter or replace the 6-digit PIN' : 'Set a 6-digit PIN'}
+              />
+            </Form.Item>
+          </Col>
+        )}
+        <FormInputSelect
           name='is_active'
           label='Status'
           required
@@ -201,6 +245,17 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
           label='End Date'
           placeholder='Select end date'
           required
+          rules={[
+            {
+              validator: (_, value) => {
+                const startDate = form.getFieldValue('start_date');
+                if (!startDate || !value || !dayjs(value).isBefore(dayjs(startDate), 'day')) {
+                  return Promise.resolve();
+                }
+                return Promise.reject(new Error('End Date must be on or after Start Date'));
+              },
+            },
+          ]}
           md={12}
           lg={6}
           xs={24}
@@ -209,6 +264,12 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
           name='start_time'
           label='Active Start Time'
           placeholder='e.g. 09:00:00 (Optional)'
+          rules={[
+            {
+              pattern: /^([01]\d|2[0-3]):?([0-5]\d)(:?([0-5]\d))?$/,
+              message: 'Enter a valid time in 24-hour format',
+            },
+          ]}
           md={12}
           lg={6}
           xs={24}
@@ -217,6 +278,12 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
           name='end_time'
           label='Active End Time'
           placeholder='e.g. 21:00:00 (Optional)'
+          rules={[
+            {
+              pattern: /^([01]\d|2[0-3]):?([0-5]\d)(:?([0-5]\d))?$/,
+              message: 'Enter a valid time in 24-hour format',
+            },
+          ]}
           md={12}
           lg={6}
           xs={24}
@@ -235,6 +302,7 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
           name='usage_limit_total'
           label='Total Usage Limit'
           min={1}
+          precision={0}
           placeholder='Total redemptions allowed'
           md={12}
           lg={8}
@@ -244,6 +312,7 @@ const CouponInputs = ({ onFinish, form, loading, editMode }: Props) => {
           name='usage_limit_per_customer'
           label='Usage Limit Per Customer'
           min={1}
+          precision={0}
           placeholder='Max per individual customer'
           md={12}
           lg={8}

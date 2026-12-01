@@ -42,16 +42,20 @@ export interface IHeldPOSBill {
   tax_amount: number;
 }
 
+export type POSPaymentMethod = 'CASH' | 'BANK' | 'MOBILE_BANKING';
+
 export interface ICreatePOSInvoicePayload {
   customer_id?: number;
   branch_id?: number;
   warehouse_id?: number;
   account_id?: number;
-  payment_method: string;
+  payment_method: POSPaymentMethod;
   payment_type?: 'CASH' | 'BANK' | 'MOBILE_BANKING' | 'CARD' | 'CHEQUE' | 'OTHER';
   subtotal_amount?: number;
   shipping_amount?: number;
   discount_amount?: number;
+  coupon_code?: string;
+  coupon_approval_pin?: string;
   tax_amount?: number;
   tendered_amount: number;
   paid_amount?: number;
@@ -73,6 +77,47 @@ export interface ICreatePOSInvoicePayload {
   }>;
 }
 
+export interface IQuotePOSInvoicePayload {
+  customer_id?: number;
+  branch_id?: number;
+  warehouse_id?: number;
+  discount_amount?: number;
+  shipping_amount?: number;
+  tax_amount?: number;
+  coupon_code?: string;
+  items: Array<{
+    product_id: number;
+    variant_id?: number;
+    unit_id?: number;
+    warehouse_id?: number;
+    unit_price: number;
+    quantity: number;
+    discount_amount?: number;
+  }>;
+}
+
+export interface IPOSFreeItem {
+  product_id: number;
+  variant_id?: number;
+  unit_id?: number;
+  warehouse_id?: number;
+  quantity: number;
+  discount_amount: number;
+}
+
+export interface IPOSInvoiceQuote {
+  subtotal_amount: number;
+  line_discount_amount: number;
+  campaign_discount_amount: number;
+  coupon_discount_amount: number;
+  discount_amount: number;
+  promotion_id?: number;
+  promotion_name?: string;
+  coupon_code?: string;
+  grand_total_amount: number;
+  free_items: IPOSFreeItem[];
+}
+
 export interface IPOSCompletedOrder {
   id: number;
   invoice_number: string;
@@ -80,6 +125,10 @@ export interface IPOSCompletedOrder {
   invoice_date: string;
   subtotal_amount: number;
   discount_amount: number;
+  campaign_discount_amount?: number;
+  coupon_discount_amount?: number;
+  promotion_name?: string;
+  coupon_code?: string;
   tax_amount: number;
   grand_total_amount: number;
   tendered_amount: number;
@@ -99,6 +148,8 @@ export interface IPOSCompletedOrder {
     quantity: number;
     base_quantity?: number;
     unit_price: number;
+    subtotal_amount?: number;
+    discount_amount?: number;
     total_amount: number;
   }>;
 }

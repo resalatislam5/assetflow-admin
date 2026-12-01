@@ -24,8 +24,10 @@ const UpdatePromotion = ({ id }: Props) => {
       form.setFieldsValue({
         name: p.name,
         promo_type: p.promo_type,
+        target_type: p.target_type,
+        target_ids: (p.target_ids || []).map(Number),
         buy_quantity: p.buy_quantity ? Number(p.buy_quantity) : 1,
-        get_quantity: p.get_quantity ? Number(p.get_quantity) : 0,
+        get_quantity: p.get_quantity ? Number(p.get_quantity) : 1,
         discount_percentage: p.discount_percentage
           ? Number(p.discount_percentage)
           : undefined,
@@ -47,6 +49,7 @@ const UpdatePromotion = ({ id }: Props) => {
   const onFinish = async (values: ICreatePromotion) => {
     const formattedValues: ICreatePromotion = {
       ...values,
+      target_ids: (values.target_ids || []).map(Number),
       start_date: values.start_date
         ? dayjs(values.start_date).format('YYYY-MM-DD')
         : '',
@@ -54,7 +57,7 @@ const UpdatePromotion = ({ id }: Props) => {
         ? dayjs(values.end_date).format('YYYY-MM-DD')
         : '',
       buy_quantity: values.buy_quantity ? Number(values.buy_quantity) : 1,
-      get_quantity: values.get_quantity ? Number(values.get_quantity) : 0,
+      get_quantity: values.get_quantity ? Number(values.get_quantity) : 1,
       discount_percentage: values.discount_percentage
         ? Number(values.discount_percentage)
         : undefined,

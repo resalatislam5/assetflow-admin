@@ -134,27 +134,42 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
             </tr>
           </thead>
           <tbody>
-            {(order.items || []).map((item, idx) => (
-              <tr key={idx} style={{ borderBottom: '1px dotted #e0e0e0' }}>
-                <td style={{ paddingTop: 4, paddingBottom: 4 }}>
-                  <div>{item.product_title}</div>
-                  {item.variant_name && (
-                    <span style={{ fontSize: 10, color: '#666' }}>
-                      ({item.variant_name})
-                    </span>
-                  )}
-                </td>
-                <td style={{ textAlign: 'center', paddingTop: 4, paddingBottom: 4 }}>
-                  {Number(item.quantity)} {item.unit_name || ''}
-                </td>
-                <td style={{ textAlign: 'right', paddingTop: 4, paddingBottom: 4 }}>
-                  ৳{Number(item.unit_price).toFixed(2)}
-                </td>
-                <td style={{ textAlign: 'right', paddingTop: 4, paddingBottom: 4, fontWeight: 'bold' }}>
-                  ৳{Number(item.total_amount).toFixed(2)}
-                </td>
-              </tr>
-            ))}
+            {(order.items || []).map((item, idx) => {
+              const itemSubtotal = Number(
+                item.subtotal_amount ??
+                  Number(item.unit_price) * Number(item.quantity),
+              );
+              const isFree =
+                itemSubtotal > 0 &&
+                Number(item.discount_amount || 0) >= itemSubtotal &&
+                Number(item.total_amount) === 0;
+              return (
+                <tr key={idx} style={{ borderBottom: '1px dotted #e0e0e0' }}>
+                  <td style={{ paddingTop: 4, paddingBottom: 4 }}>
+                    <div>{item.product_title}</div>
+                    {item.variant_name && (
+                      <span style={{ fontSize: 10, color: '#666' }}>
+                        ({item.variant_name})
+                      </span>
+                    )}
+                    {isFree && (
+                      <div style={{ fontSize: 10, fontWeight: 'bold' }}>
+                        FREE
+                      </div>
+                    )}
+                  </td>
+                  <td style={{ textAlign: 'center', paddingTop: 4, paddingBottom: 4 }}>
+                    {Number(item.quantity)} {item.unit_name || ''}
+                  </td>
+                  <td style={{ textAlign: 'right', paddingTop: 4, paddingBottom: 4 }}>
+                    ৳{Number(item.unit_price).toFixed(2)}
+                  </td>
+                  <td style={{ textAlign: 'right', paddingTop: 4, paddingBottom: 4, fontWeight: 'bold' }}>
+                    ৳{Number(item.total_amount).toFixed(2)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
 
@@ -164,10 +179,33 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
           <span>Subtotal:</span>
           <span>৳{Number(order.subtotal_amount || 0).toFixed(2)}</span>
         </div>
-        {Number(order.discount_amount || 0) > 0 && (
+        {Number(order.campaign_discount_amount || 0) > 0 && (
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#cf1322' }}>
-            <span>Discount:</span>
-            <span>-৳{Number(order.discount_amount).toFixed(2)}</span>
+            <span>
+              Campaign Discount{order.promotion_name ? ` (${order.promotion_name})` : ''}:
+            </span>
+            <span>-৳{Number(order.campaign_discount_amount).toFixed(2)}</span>
+          </div>
+        )}
+        {Number(order.coupon_discount_amount || 0) > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#cf1322' }}>
+            <span>Coupon Discount{order.coupon_code ? ` (${order.coupon_code})` : ''}:</span>
+            <span>-৳{Number(order.coupon_discount_amount).toFixed(2)}</span>
+          </div>
+        )}
+        {Number(order.discount_amount || 0) >
+          Number(order.campaign_discount_amount || 0) +
+            Number(order.coupon_discount_amount || 0) && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#cf1322' }}>
+            <span>Other Discount:</span>
+            <span>
+              -৳
+              {(
+                Number(order.discount_amount || 0) -
+                Number(order.campaign_discount_amount || 0) -
+                Number(order.coupon_discount_amount || 0)
+              ).toFixed(2)}
+            </span>
           </div>
         )}
         {Number(order.tax_amount || 0) > 0 && (

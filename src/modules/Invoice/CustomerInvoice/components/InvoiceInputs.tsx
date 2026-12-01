@@ -3,7 +3,9 @@ import {
   Card,
   Col,
   Form,
+  Input,
   InputNumber,
+  Modal,
   Row,
   Select,
   Space,
@@ -16,7 +18,7 @@ import {
   EnvironmentOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import FromSubmit from '../../../../common/Button/FromSubmit';
 import {
   FormInputNumber,
@@ -34,13 +36,16 @@ import {
   buildProductUnitOptions,
   resolveTierPrice,
 } from '../../../../common/utils/uomFormat';
-import { useGetProductSelectQuery } from '../../../../common/SelectWithApi/SelectEndpoints';
+import {
+  useGetCouponSelectQuery,
+  useGetProductSelectQuery,
+} from '../../../../common/SelectWithApi/SelectEndpoints';
 import { useGetSingleCustomerQuery } from '../../../Customer/api/customerEndpoints';
 
 import type { ICreateOrder } from '../types/invoiceTypes';
 
 type Props = {
-  onFinish: (values: ICreateOrder) => void;
+  onFinish: (values: ICreateOrder) => void | Promise<boolean>;
   form: FormInstance<ICreateOrder>;
   loading: boolean;
   editMode?: boolean;
@@ -57,9 +62,15 @@ const PAYMENT_METHOD_OPTIONS = [
 ];
 
 const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
+  const [approvalOpen, setApprovalOpen] = useState(false);
+  const [approvalPin, setApprovalPin] = useState('');
+  const [approvalSubmitting, setApprovalSubmitting] = useState(false);
+  const [pendingValues, setPendingValues] = useState<ICreateOrder>();
   const { isBranch, isWarehouse } = useActiveLocation();
   const { data: productData, isLoading: isProductsLoading } =
     useGetProductSelectQuery();
+  const { data: couponData, isLoading: isCouponsLoading } =
+    useGetCouponSelectQuery();
 
   const products = productData?.data || [];
 
@@ -72,13 +83,56 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
   const watchedItems = Form.useWatch('items', form) || [];
   const watchedShipping = Form.useWatch('shipping_amount', form);
   const watchedDiscount = Form.useWatch('discount_amount', form);
+  const watchedCouponCode = Form.useWatch('coupon_code', form);
+  const selectedCoupon = couponData?.data?.find(
+    (coupon) => coupon.code === watchedCouponCode,
+  );
 
   const subtotal = (watchedItems || []).reduce((sum, item) => {
     return sum + Number(item?.unit_price || 0) * Number(item?.quantity || 0);
   }, 0);
   const shipping = Number(watchedShipping || 0);
-  const discount = Number(watchedDiscount || 0);
+  const couponDiscount = selectedCoupon
+    ? Number(
+        Math.min(
+          selectedCoupon.discount_type === 'PERCENTAGE'
+            ? (subtotal * Number(selectedCoupon.discount_value)) / 100
+            : Number(selectedCoupon.discount_value),
+          Number(selectedCoupon.max_discount_amount || Number.MAX_SAFE_INTEGER),
+          subtotal,
+        ).toFixed(2),
+      )
+    : undefined;
+  const discount = couponDiscount ?? Number(watchedDiscount || 0);
   const grandTotal = Math.max(0, subtotal + shipping - discount);
+
+  const handleFinish = (values: ICreateOrder) => {
+    if (!editMode && selectedCoupon?.requires_manager_approval) {
+      setPendingValues(values);
+      setApprovalPin('');
+      setApprovalOpen(true);
+      return;
+    }
+    void onFinish(values);
+  };
+
+  const handleManagerApproval = async () => {
+    if (!pendingValues || !/^\d{6}$/.test(approvalPin)) return;
+    setApprovalSubmitting(true);
+    try {
+      const succeeded = await onFinish({
+        ...pendingValues,
+        coupon_approval_pin: approvalPin,
+      });
+      if (succeeded !== false) {
+        setApprovalOpen(false);
+        setPendingValues(undefined);
+        setApprovalPin('');
+      }
+    } finally {
+      setApprovalSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     if (!editMode && customerData?.data) {
@@ -255,8 +309,9 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
   };
 
   return (
+    <>
     <Form
-      onFinish={onFinish}
+      onFinish={handleFinish}
       form={form}
       layout='vertical'
       initialValues={{
@@ -652,10 +707,19 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
             disabled={editMode}
             lg={6}
           />
-          <FormInputText
+          <FormInputSelect
             name='coupon_code'
             label='Coupon Code'
-            placeholder='Optional coupon'
+            placeholder='Select coupon'
+            options={
+              couponData?.data?.map((coupon) => ({
+                value: coupon.code,
+                label: `${coupon.code} (${coupon.discount_type === 'PERCENTAGE' ? `${coupon.discount_value}%` : `BDT ${coupon.discount_value}`})${coupon.requires_manager_approval ? ' - Manager approval' : ''}`,
+              })) || []
+            }
+            loading={isCouponsLoading}
+            allowClear
+            disabled={Boolean(editMode)}
             lg={6}
           />
           <FormInputTextArea
@@ -719,6 +783,35 @@ const InvoiceInputs = ({ onFinish, form, loading, editMode }: Props) => {
         />
       </div>
     </Form>
+    <Modal
+      title='Manager Coupon Approval'
+      open={approvalOpen}
+      okText='Approve and Create Invoice'
+      cancelText='Cancel'
+      confirmLoading={approvalSubmitting || loading}
+      okButtonProps={{ disabled: !/^\d{6}$/.test(approvalPin) }}
+      onCancel={() => {
+        setApprovalOpen(false);
+        setPendingValues(undefined);
+        setApprovalPin('');
+      }}
+      onOk={() => void handleManagerApproval()}
+    >
+      <div>
+        <Typography.Text strong>Manager Approval PIN</Typography.Text>
+        <Input.Password
+          autoComplete='one-time-code'
+          inputMode='numeric'
+          maxLength={6}
+          value={approvalPin}
+          onChange={(event) =>
+            setApprovalPin(event.target.value.replace(/\D/g, '').slice(0, 6))
+          }
+          placeholder='Enter the 6-digit manager PIN'
+        />
+      </div>
+    </Modal>
+    </>
   );
 };
 

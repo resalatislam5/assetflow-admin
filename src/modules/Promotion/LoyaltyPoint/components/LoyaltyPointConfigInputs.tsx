@@ -32,6 +32,8 @@ const LoyaltyPointConfigInputs = ({ onFinish, form, loading }: Props) => {
         redemption_amount: 1,
         min_points_to_redeem: 10,
         max_discount_percentage: 50,
+        point_expiry_months: 0,
+        point_expiry_mode: 'PER_EARNING',
       }}
     >
       <Row gutter={[16, 16]}>
@@ -179,6 +181,38 @@ const LoyaltyPointConfigInputs = ({ onFinish, form, loading }: Props) => {
           max={100}
           md={12}
           lg={6}
+          xs={24}
+        />
+
+        <FormInputNumber
+          name='point_expiry_months'
+          label='Reward Point Expiry (Months)'
+          placeholder='0 for never, or enter 6, 10, 12, etc.'
+          required
+          min={0}
+          max={120}
+          precision={0}
+          md={12}
+          lg={8}
+          xs={24}
+        />
+
+        <FormInputSelect
+          name='point_expiry_mode'
+          label='Point Expiry Behavior'
+          options={[
+            {
+              value: 'PER_EARNING',
+              label: 'Each earning expires separately',
+            },
+            {
+              value: 'ROLLING',
+              label: 'New earning extends all available points',
+            },
+          ]}
+          required
+          md={12}
+          lg={8}
           xs={24}
         />
 

@@ -25,6 +25,8 @@ const UpdateLoyaltyPointConfig = () => {
         redemption_amount: Number(c.redemption_amount || 1),
         min_points_to_redeem: Number(c.min_points_to_redeem || 10),
         max_discount_percentage: Number(c.max_discount_percentage || 50),
+        point_expiry_months: Number(c.point_expiry_months || 0),
+        point_expiry_mode: c.point_expiry_mode || 'PER_EARNING',
       });
     }
   }, [data, form]);

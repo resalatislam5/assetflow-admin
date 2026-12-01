@@ -75,8 +75,8 @@ const UpdateOrderPage = () => {
     }
   }, [form, fullOrder]);
 
-  const onFinish = (values: ICreateOrder) => {
-    if (!id) return;
+  const onFinish = async (values: ICreateOrder): Promise<boolean> => {
+    if (!id) return false;
 
     const addressSnapshot = {
       recipient_name: values.recipient_name,
@@ -129,12 +129,14 @@ const UpdateOrderPage = () => {
       billing_address_snapshot: addressSnapshot,
     };
 
-    updateOrder({ id, body: payload })
-      .unwrap()
-      .then(() => {
-        form.resetFields();
-        navigate(`/invoices/${id}`);
-      });
+    try {
+      await updateOrder({ id, body: payload }).unwrap();
+      form.resetFields();
+      navigate(`/invoices/${id}`);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   if (isFetchingOrder) {

@@ -9,22 +9,31 @@ import {
   Input,
   InputNumber,
   Modal,
-  Radio,
   Row,
   Space,
+  Select,
   Tooltip,
   Typography,
   message,
 } from 'antd';
-import { useEffect, useState } from 'react';
-import { SelectAccount, useGetAccountSelectQuery } from '../../../../common/SelectWithApi';
-import { useCreatePOSInvoiceMutation } from '../api/posTerminalEndpoints';
-import type { IPOSCartItem, IPOSCompletedOrder } from '../types/posTerminalTypes';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  PaymentMethodWithAccount,
+  useGetCouponSelectQuery,
+} from '../../../../common/SelectWithApi';
+import {
+  useCreatePOSInvoiceMutation,
+  useLazyQuotePOSInvoiceQuery,
+} from '../api/posTerminalEndpoints';
+import type {
+  IPOSCartItem,
+  IPOSCompletedOrder,
+  POSPaymentMethod,
+} from '../types/posTerminalTypes';
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  grandTotal: number;
   subtotal: number;
   discountAmount: number;
   taxAmount: number;
@@ -39,7 +48,6 @@ const QUICK_AMOUNTS = [100, 200, 500, 1000, 2000];
 const POSPaymentModal = ({
   open,
   onClose,
-  grandTotal,
   subtotal,
   discountAmount,
   taxAmount,
@@ -48,97 +56,194 @@ const POSPaymentModal = ({
   branchId,
   onSuccess,
 }: Props) => {
-  const [form] = Form.useForm();
-  const [tenderedAmount, setTenderedAmount] = useState<number>(grandTotal);
+  const [form] = Form.useForm<{
+    tendered_amount: number;
+    payment_method: POSPaymentMethod;
+    account_id?: number;
+    customer_notes?: string;
+    coupon_code?: string;
+  }>();
   const [allowPartialPayment, setAllowPartialPayment] = useState<boolean>(false);
+  const [approvalOpen, setApprovalOpen] = useState(false);
+  const [approvalPin, setApprovalPin] = useState('');
+  const [pendingPaymentValues, setPendingPaymentValues] = useState<{
+    tendered_amount: number;
+    payment_method: POSPaymentMethod;
+    account_id?: number;
+    customer_notes?: string;
+    coupon_code?: string;
+  }>();
   const [createPOSInvoice, { isLoading }] = useCreatePOSInvoiceMutation();
-  const watchedPaymentMethod = Form.useWatch('payment_method', form) || 'CASH';
-  const { data: accountData } = useGetAccountSelectQuery();
-
-  const resolvedAccountType =
-    watchedPaymentMethod === 'CASH'
-      ? 'CASH'
-      : watchedPaymentMethod === 'BANK' || watchedPaymentMethod === 'CARD'
-        ? 'BANK'
-        : 'MOBILE_BANKING';
+  const [
+    quotePOSInvoice,
+    {
+      currentData: quoteData,
+      isFetching: isQuoteLoading,
+      error: quoteError,
+      isUninitialized: quoteUninitialized,
+      originalArgs: quoteArgs,
+      reset: resetQuote,
+    },
+  ] = useLazyQuotePOSInvoiceQuery();
+  const { data: couponData } = useGetCouponSelectQuery();
+  const watchedCouponCode = Form.useWatch('coupon_code', form);
+  const watchedTenderedAmount = Form.useWatch('tendered_amount', form);
+  const quoteRequest = useMemo(
+    () => ({
+      customer_id: customerId,
+      branch_id: branchId,
+      discount_amount: discountAmount,
+      tax_amount: taxAmount,
+      coupon_code: watchedCouponCode || undefined,
+      items: cartItems.map((item) => ({
+        product_id: item.product_id,
+        variant_id: item.variant_id,
+        unit_id: item.unit_id,
+        unit_price: item.unit_price,
+        quantity: item.quantity,
+        discount_amount: item.discount_amount,
+      })),
+    }),
+    [
+      branchId,
+      cartItems,
+      customerId,
+      discountAmount,
+      taxAmount,
+      watchedCouponCode,
+    ],
+  );
+  const quote =
+    quoteData?.data &&
+    JSON.stringify(quoteArgs) === JSON.stringify(quoteRequest)
+      ? quoteData.data
+      : undefined;
+  const quotedFreeItems =
+    quote?.free_items.map((freeItem) => ({
+      freeItem,
+      sourceItem: cartItems.find(
+        (item) =>
+          item.product_id === freeItem.product_id &&
+          item.variant_id === freeItem.variant_id &&
+          item.unit_id === freeItem.unit_id,
+      ),
+    })) || [];
+  const lineDiscountAmount = Number(
+    cartItems
+      .reduce(
+        (total, item) =>
+          total +
+          Math.min(
+            Number(item.discount_amount || 0),
+            Number(item.unit_price) * Number(item.quantity),
+          ),
+        0,
+      )
+      .toFixed(2),
+  );
+  const maxGlobalDiscount = Math.max(0, subtotal - lineDiscountAmount);
+  const baseGlobalDiscount = Math.min(discountAmount, maxGlobalDiscount);
+  const baseCheckoutTotal = Math.max(
+    0,
+    subtotal + taxAmount - lineDiscountAmount - baseGlobalDiscount,
+  );
+  const appliedGlobalDiscount = quote
+    ? Math.max(0, quote.discount_amount - lineDiscountAmount)
+    : Math.min(discountAmount, maxGlobalDiscount);
+  const finalDiscount = quote?.discount_amount ??
+    appliedGlobalDiscount + lineDiscountAmount;
+  const tenderedAmount = Number(watchedTenderedAmount ?? baseCheckoutTotal);
+  const checkoutTotal = quote?.grand_total_amount ??
+    Math.max(0, subtotal + taxAmount - finalDiscount);
 
   useEffect(() => {
-    if (open) {
-      setTenderedAmount(grandTotal);
-      setAllowPartialPayment(false);
-      form.setFieldsValue({
-        tendered_amount: grandTotal,
-        payment_method: 'CASH',
-        customer_notes: '',
-        account_id: undefined,
-      });
+    if (!open || !cartItems.length) return;
+    void quotePOSInvoice(quoteRequest);
+  }, [
+    open,
+    cartItems,
+    quoteRequest,
+    quotePOSInvoice,
+  ]);
+
+  useEffect(() => {
+    if (quote && !allowPartialPayment) {
+      form.setFieldsValue({ tendered_amount: quote.grand_total_amount });
     }
-  }, [open, grandTotal, form]);
-
-  useEffect(() => {
-    if (!open || !accountData?.data?.length) return;
-    const filtered = accountData.data.filter(
-      (acc) => !acc.is_group && acc.account_type === resolvedAccountType,
-    );
-    const preferred =
-      watchedPaymentMethod === 'BKASH' || watchedPaymentMethod === 'NAGAD'
-        ? filtered.find((acc) =>
-            acc.name.toLowerCase().includes(watchedPaymentMethod.toLowerCase()),
-          ) || filtered[0]
-        : filtered[0];
-    form.setFieldValue('account_id', preferred ? preferred.id : undefined);
-  }, [open, watchedPaymentMethod, resolvedAccountType, accountData, form]);
+  }, [allowPartialPayment, form, quote]);
 
   const paidAmount = allowPartialPayment
-    ? Math.min(Number(tenderedAmount || 0), grandTotal)
-    : grandTotal;
-  const dueAmount = Math.max(0, grandTotal - paidAmount);
-  const changeAmount = Math.max(0, Number(tenderedAmount || 0) - grandTotal);
+    ? Math.min(Number(tenderedAmount || 0), checkoutTotal)
+    : checkoutTotal;
+  const dueAmount = Math.max(0, checkoutTotal - paidAmount);
+  const changeAmount = Math.max(0, Number(tenderedAmount || 0) - checkoutTotal);
 
   const handleQuickAmount = (amount: number) => {
-    setTenderedAmount(amount);
     form.setFieldsValue({ tendered_amount: amount });
   };
 
-  const handleFinish = async (values: {
-    tendered_amount: number;
-    payment_method: string;
-    account_id?: number;
-    customer_notes?: string;
-  }) => {
+  const resetCheckout = () => {
+    resetQuote();
+    setApprovalOpen(false);
+    setApprovalPin('');
+    setPendingPaymentValues(undefined);
+    setAllowPartialPayment(false);
+    form.resetFields();
+    form.setFieldsValue({
+      tendered_amount: baseCheckoutTotal,
+      payment_method: 'CASH',
+      customer_notes: '',
+      account_id: undefined,
+      coupon_code: undefined,
+    });
+  };
+
+  const handleClose = () => {
+    resetCheckout();
+    onClose();
+  };
+
+  const submitSale = async (
+    values: {
+      tendered_amount: number;
+      payment_method: POSPaymentMethod;
+      account_id?: number;
+      customer_notes?: string;
+      coupon_code?: string;
+    },
+    managerPin?: string,
+  ): Promise<boolean> => {
+    if (!quote || quoteUninitialized || isQuoteLoading || quoteError) return false;
     if (!cartItems.length) {
       message.error('Cart is empty');
-      return;
+      return false;
     }
 
-    const payloadTendered = Number(values.tendered_amount ?? grandTotal);
-    if (!allowPartialPayment && payloadTendered < grandTotal && values.payment_method === 'CASH') {
+    const payloadTendered = Number(values.tendered_amount ?? checkoutTotal);
+    if (
+      !allowPartialPayment &&
+      payloadTendered < checkoutTotal &&
+      values.payment_method === 'CASH'
+    ) {
       message.error('Tendered cash cannot be less than total payable amount');
-      return;
+      return false;
     }
 
     const resolvedPaid = allowPartialPayment
-      ? Math.min(payloadTendered, grandTotal)
-      : grandTotal;
+      ? Math.min(payloadTendered, checkoutTotal)
+      : checkoutTotal;
 
     try {
-      const paymentType =
-        values.payment_method === 'BKASH' || values.payment_method === 'NAGAD'
-          ? 'MOBILE_BANKING'
-          : values.payment_method === 'CARD'
-            ? 'CARD'
-            : values.payment_method === 'BANK'
-              ? 'BANK'
-              : 'CASH';
-
       const res = await createPOSInvoice({
         customer_id: customerId,
         branch_id: branchId,
         account_id: values.account_id ? Number(values.account_id) : undefined,
         payment_method: values.payment_method,
-        payment_type: paymentType,
+        payment_type: values.payment_method,
         subtotal_amount: subtotal,
         discount_amount: discountAmount,
+        coupon_code: quote?.coupon_code,
+        coupon_approval_pin: managerPin,
         tax_amount: taxAmount,
         tendered_amount: payloadTendered,
         paid_amount: resolvedPaid,
@@ -159,17 +264,50 @@ const POSPaymentModal = ({
       }).unwrap();
 
       if (res.success && res.data) {
-        message.success('Payment completed successfully');
+        resetCheckout();
         onSuccess(res.data);
+        return true;
       }
+      return false;
     } catch {
+      return false;
+    }
+  };
+
+  const handleFinish = async (values: {
+    tendered_amount: number;
+    payment_method: POSPaymentMethod;
+    account_id?: number;
+    customer_notes?: string;
+    coupon_code?: string;
+  }) => {
+    if (!quote || quoteUninitialized || isQuoteLoading || quoteError) return;
+    const appliedCoupon = couponData?.data?.find(
+      (coupon) => coupon.code === quote?.coupon_code,
+    );
+    if (appliedCoupon?.requires_manager_approval) {
+      setPendingPaymentValues(values);
+      setApprovalPin('');
+      setApprovalOpen(true);
+      return;
+    }
+    await submitSale(values);
+  };
+
+  const handleManagerApproval = async () => {
+    if (!pendingPaymentValues || !/^\d{6}$/.test(approvalPin)) return;
+    const succeeded = await submitSale(pendingPaymentValues, approvalPin);
+    if (succeeded) {
+      setApprovalOpen(false);
+      setPendingPaymentValues(undefined);
+      setApprovalPin('');
     }
   };
 
   return (
     <Modal
       open={open}
-      onCancel={onClose}
+      onCancel={handleClose}
       footer={null}
       width={700}
       centered
@@ -179,9 +317,10 @@ const POSPaymentModal = ({
       <Form
         form={form}
         layout='vertical'
+        preserve={false}
         onFinish={handleFinish}
         initialValues={{
-          tendered_amount: grandTotal,
+          tendered_amount: checkoutTotal,
           payment_method: 'CASH',
         }}
       >
@@ -198,41 +337,61 @@ const POSPaymentModal = ({
             Total Payable Amount
           </div>
           <Typography.Title level={2} style={{ margin: '4px 0 0 0', color: '#237804' }}>
-            ৳{grandTotal.toLocaleString()}
+            ৳{checkoutTotal.toLocaleString()}
           </Typography.Title>
         </Card>
 
         <Row gutter={16}>
           <Col span={14}>
             <Form.Item
-              name='payment_method'
-              label='Payment Method'
-              rules={[{ required: true, message: 'Please select payment method' }]}
+              name='coupon_code'
+              label='Coupon Code'
+              rules={[
+                {
+                  validator: () =>
+                    !watchedCouponCode ||
+                    (quote &&
+                      (quote.coupon_code ||
+                        quote.campaign_discount_amount > 0))
+                      ? Promise.resolve()
+                      : Promise.reject(
+                          new Error(
+                            'This coupon is not eligible for this sale',
+                          ),
+                        ),
+                },
+              ]}
+              extra={
+                watchedCouponCode &&
+                quote &&
+                !quote.coupon_code &&
+                quote.campaign_discount_amount > 0
+                        ? 'A higher-value campaign was applied instead of this coupon.'
+                        : undefined
+              }
             >
-              <Radio.Group
-                buttonStyle='solid'
-                onChange={() => {
-                  form.setFieldValue('account_id', undefined);
-                }}
-                style={{ width: '100%', display: 'flex' }}
-              >
-                <Radio.Button value='CASH' style={{ flex: 1, textAlign: 'center' }}>
-                  CASH
-                </Radio.Button>
-                <Radio.Button value='CARD' style={{ flex: 1, textAlign: 'center' }}>
-                  CARD
-                </Radio.Button>
-                <Radio.Button value='BKASH' style={{ flex: 1, textAlign: 'center' }}>
-                  BKASH
-                </Radio.Button>
-                <Radio.Button value='NAGAD' style={{ flex: 1, textAlign: 'center' }}>
-                  NAGAD
-                </Radio.Button>
-                <Radio.Button value='BANK' style={{ flex: 1, textAlign: 'center' }}>
-                  BANK
-                </Radio.Button>
-              </Radio.Group>
+              <Select
+                allowClear
+                placeholder='Select coupon'
+                options={
+                  couponData?.data?.map((coupon) => ({
+                    value: coupon.code,
+                    label: `${coupon.code} (${coupon.discount_type === 'PERCENTAGE' ? `${coupon.discount_value}%` : `BDT ${coupon.discount_value}`})${coupon.requires_manager_approval ? ' - Manager approval' : ''}`,
+                  })) || []
+                }
+              />
             </Form.Item>
+            <PaymentMethodWithAccount
+              form={form}
+              methodName='payment_method'
+              methodLabel='Payment Method'
+              accountName='account_id'
+              accountLabel='Deposit Account'
+              required
+              xs={24}
+              md={24}
+              lg={24}
+            />
 
             <div style={{ marginBottom: 12 }}>
               <Tooltip
@@ -263,7 +422,6 @@ const POSPaymentModal = ({
                 min={0}
                 precision={2}
                 prefix='৳'
-                onChange={(val) => setTenderedAmount(Number(val || 0))}
               />
             </Form.Item>
 
@@ -272,8 +430,8 @@ const POSPaymentModal = ({
                 Quick Cash Buttons:
               </div>
               <Space wrap size='small'>
-                <Button size='small' onClick={() => handleQuickAmount(grandTotal)}>
-                  Exact (৳{grandTotal})
+                <Button size='small' onClick={() => handleQuickAmount(checkoutTotal)}>
+                  Exact (৳{checkoutTotal})
                 </Button>
                 {QUICK_AMOUNTS.map((amt) => (
                   <Button
@@ -286,18 +444,6 @@ const POSPaymentModal = ({
                 ))}
               </Space>
             </div>
-
-            <SelectAccount
-              name='account_id'
-              label='Deposit Account'
-              accountType={resolvedAccountType}
-              placeholder='Select deposit account'
-              allowClear
-              xs={24}
-              sm={24}
-              md={24}
-              lg={24}
-            />
 
             <Form.Item name='customer_notes' label='Notes / Reference'>
               <Input.TextArea
@@ -325,12 +471,43 @@ const POSPaymentModal = ({
                 </Typography.Title>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
                   <span style={{ color: '#666' }}>Subtotal:</span>
-                  <strong>৳{subtotal.toLocaleString()}</strong>
+                  <strong>
+                    ৳{Number(quote?.subtotal_amount ?? subtotal).toLocaleString()}
+                  </strong>
                 </div>
-                {discountAmount > 0 && (
+                {quotedFreeItems.map(({ freeItem, sourceItem }, index) => (
+                  <div
+                    key={`${freeItem.product_id}-${freeItem.variant_id || 0}-${freeItem.unit_id || 0}-${index}`}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      marginBottom: 8,
+                      color: '#389e0d',
+                    }}
+                  >
+                    <span>
+                      {sourceItem?.product_title || 'Free item'}
+                      {sourceItem?.unit_name ? ` (${sourceItem.unit_name})` : ''}
+                    </span>
+                    <strong>
+                      {freeItem.quantity} free
+                    </strong>
+                  </div>
+                ))}
+                {finalDiscount > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, color: '#cf1322' }}>
                     <span>Discount:</span>
-                    <strong>-৳{discountAmount.toLocaleString()}</strong>
+                    <strong>-৳{finalDiscount.toLocaleString()}</strong>
+                  </div>
+                )}
+                {quote?.promotion_name && (
+                  <div style={{ marginBottom: 8, color: '#389e0d' }}>
+                    Campaign applied: <strong>{quote.promotion_name}</strong>
+                  </div>
+                )}
+                {quote?.coupon_code && (
+                  <div style={{ marginBottom: 8, color: '#0958d9' }}>
+                    Coupon applied: <strong>{quote.coupon_code}</strong>
                   </div>
                 )}
                 {taxAmount > 0 && (
@@ -342,7 +519,7 @@ const POSPaymentModal = ({
                 <Divider style={{ margin: '8px 0' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: 15 }}>
                   <span>Grand Total:</span>
-                  <strong style={{ color: '#0958d9' }}>৳{grandTotal.toLocaleString()}</strong>
+                  <strong style={{ color: '#0958d9' }}>৳{checkoutTotal.toLocaleString()}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
                   <span style={{ color: '#666' }}>Tendered:</span>
@@ -380,6 +557,12 @@ const POSPaymentModal = ({
                   size='large'
                   block
                   loading={isLoading}
+                  disabled={
+                    quoteUninitialized ||
+                    isQuoteLoading ||
+                    Boolean(quoteError) ||
+                    !quote
+                  }
                   icon={<CheckCircleOutlined />}
                   style={{
                     background: '#52c41a',
@@ -396,6 +579,34 @@ const POSPaymentModal = ({
           </Col>
         </Row>
       </Form>
+      <Modal
+        title='Manager Coupon Approval'
+        open={approvalOpen}
+        okText='Approve and Complete Sale'
+        cancelText='Cancel'
+        confirmLoading={isLoading}
+        okButtonProps={{ disabled: !/^\d{6}$/.test(approvalPin) }}
+        onCancel={() => {
+          setApprovalOpen(false);
+          setPendingPaymentValues(undefined);
+          setApprovalPin('');
+        }}
+        onOk={() => void handleManagerApproval()}
+      >
+        <div>
+          <Typography.Text strong>Manager Approval PIN</Typography.Text>
+          <Input.Password
+            autoComplete='one-time-code'
+            inputMode='numeric'
+            maxLength={6}
+            value={approvalPin}
+            onChange={(event) =>
+              setApprovalPin(event.target.value.replace(/\D/g, '').slice(0, 6))
+            }
+            placeholder='Enter the 6-digit manager PIN'
+          />
+        </div>
+      </Modal>
     </Modal>
   );
 };

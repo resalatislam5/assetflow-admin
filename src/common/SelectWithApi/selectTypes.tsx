@@ -168,8 +168,16 @@ export type IAccountHeadSelect = {
 export type ICouponSelect = {
   id: string | number;
   code: string;
-  discount_type: 'PERCENTAGE' | 'FIXED';
+  title: string;
+  discount_type: 'PERCENTAGE' | 'FIXED_AMOUNT';
   discount_value: number;
+  requires_manager_approval: boolean;
+  min_order_amount: number;
+  min_item_quantity: number;
+  max_discount_amount?: number;
+  member_only: boolean;
+  branch_id?: number;
+  warehouse_id?: number;
 };
 
 export type ISupplierSelect = {

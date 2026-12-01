@@ -15,6 +15,7 @@ export interface ICouponList {
   warehouse_name?: string;
   member_only: boolean;
   requires_manager_approval: boolean;
+  stackable_with_campaign: boolean;
   start_date: string;
   end_date: string;
   start_time?: string;
@@ -38,10 +39,11 @@ export interface ICreateCoupon {
   min_order_amount?: number;
   max_discount_amount?: number;
   min_item_quantity?: number;
-  branch_id?: number;
-  warehouse_id?: number;
+  branch_id?: number | null;
+  warehouse_id?: number | null;
   member_only?: boolean;
   requires_manager_approval?: boolean;
+  stackable_with_campaign?: boolean;
   start_date: string;
   end_date: string;
   start_time?: string;
@@ -50,6 +52,7 @@ export interface ICreateCoupon {
   usage_limit_total?: number;
   usage_limit_per_customer?: number;
   is_active: boolean;
+  approval_pin?: string;
 }
 
 export type ICouponQuery = Partial<{
@@ -70,6 +73,20 @@ export interface ICouponSelect {
   title: string;
   discount_type: CouponDiscountType;
   discount_value: number;
+  requires_manager_approval: boolean;
+  min_order_amount: number;
+  min_item_quantity: number;
+  max_discount_amount?: number;
+  member_only: boolean;
+  branch_id?: number;
+  warehouse_id?: number;
+}
+
+export interface ICouponSummary {
+  total_coupons: number;
+  active_coupons: number;
+  expired_coupons: number;
+  total_usages: number;
 }
 
 export interface ICouponUsage {

@@ -118,6 +118,10 @@ export interface IOrder {
   currency: string;
   subtotal_amount: number;
   discount_amount?: number;
+  campaign_discount_amount?: number;
+  coupon_discount_amount?: number;
+  promotion_id?: number;
+  promotion_name?: string;
   coupon_code?: string;
   points_redeemed?: number;
   points_discount_amount?: number;
@@ -232,6 +236,7 @@ export interface ICreateOrder {
   shipping_amount?: number;
   discount_amount?: number;
   coupon_code?: string;
+  coupon_approval_pin?: string;
   points_to_redeem?: number;
   customer_notes?: string;
   admin_notes?: string;

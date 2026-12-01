@@ -6,7 +6,12 @@ import type {
   IProductQuery,
   IViewProduct,
 } from '../../../Catalog/Product/types/productTypes';
-import type { ICreatePOSInvoicePayload, IPOSCompletedOrder } from '../types/posTerminalTypes';
+import type {
+  ICreatePOSInvoicePayload,
+  IPOSCompletedOrder,
+  IPOSInvoiceQuote,
+  IQuotePOSInvoicePayload,
+} from '../types/posTerminalTypes';
 
 const posTerminalEndpoints = api.injectEndpoints({
   endpoints: (build) => ({
@@ -45,6 +50,17 @@ const posTerminalEndpoints = api.injectEndpoints({
         CREATE_TAG('ACCOUNT'),
       ],
     }),
+
+    quotePOSInvoice: build.query<
+      Response<IPOSInvoiceQuote>,
+      IQuotePOSInvoicePayload
+    >({
+      query: (body) => ({
+        url: 'admin/invoices/pos/quote',
+        method: 'POST',
+        body,
+      }),
+    }),
   }),
 });
 
@@ -53,6 +69,7 @@ export const {
   useLazyGetPOSProductListQuery,
   useLazyGetPOSProductDetailsQuery,
   useCreatePOSInvoiceMutation,
+  useLazyQuotePOSInvoiceQuery,
 } = posTerminalEndpoints;
 
 export default posTerminalEndpoints;

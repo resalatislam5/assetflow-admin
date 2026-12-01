@@ -54,6 +54,19 @@ const loyaltyPointEndpoints = api.injectEndpoints({
       providesTags: () => [CREATE_TAG('LOYALTY_POINT')],
     }),
 
+    getPointTransactionsExport: build.query<
+      Response<IPointTransaction[]> & {
+        data: IPointTransaction[];
+        total: number;
+      },
+      IPointTransactionQuery
+    >({
+      query: (query) => ({
+        url: '/admin/loyalty-points/transactions/export',
+        params: query,
+      }),
+    }),
+
     adjustCustomerPoints: build.mutation<
       Response<{ customer_id: number | string; new_balance: number }>,
       IAdjustCustomerPoints
@@ -65,6 +78,17 @@ const loyaltyPointEndpoints = api.injectEndpoints({
       }),
       invalidatesTags: () => [CREATE_TAG('LOYALTY_POINT')],
     }),
+
+    processExpiredPoints: build.mutation<
+      Response<{ customer_count: number; points_expired: number }>,
+      void
+    >({
+      query: () => ({
+        url: '/admin/loyalty-points/expire',
+        method: 'POST',
+      }),
+      invalidatesTags: () => [CREATE_TAG('LOYALTY_POINT')],
+    }),
   }),
 });
 
@@ -73,5 +97,7 @@ export const {
   useUpdateLoyaltyPointConfigMutation,
   useGetCustomerPointsListQuery,
   useGetPointTransactionsListQuery,
+  useLazyGetPointTransactionsExportQuery,
   useAdjustCustomerPointsMutation,
+  useProcessExpiredPointsMutation,
 } = loyaltyPointEndpoints;

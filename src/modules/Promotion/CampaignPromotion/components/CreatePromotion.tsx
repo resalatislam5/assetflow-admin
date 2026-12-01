@@ -10,8 +10,15 @@ const CreatePromotion = () => {
   const [createPromotion, { isLoading }] = useCreatePromotionMutation();
 
   const onFinish = async (values: ICreatePromotion) => {
+    const rawTargetIds: unknown = values.target_ids;
+    const targetIds = Array.isArray(rawTargetIds)
+      ? rawTargetIds.map((id: unknown) => Number(id))
+      : typeof rawTargetIds === 'number'
+        ? [rawTargetIds]
+        : [];
     const formattedValues: ICreatePromotion = {
       ...values,
+      target_ids: targetIds,
       start_date: values.start_date
         ? dayjs(values.start_date).format('YYYY-MM-DD')
         : '',
@@ -19,7 +26,7 @@ const CreatePromotion = () => {
         ? dayjs(values.end_date).format('YYYY-MM-DD')
         : '',
       buy_quantity: values.buy_quantity ? Number(values.buy_quantity) : 1,
-      get_quantity: values.get_quantity ? Number(values.get_quantity) : 0,
+      get_quantity: values.get_quantity ? Number(values.get_quantity) : 1,
       discount_percentage: values.discount_percentage
         ? Number(values.discount_percentage)
         : undefined,
