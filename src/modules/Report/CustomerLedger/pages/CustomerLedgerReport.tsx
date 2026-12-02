@@ -40,9 +40,7 @@ const getTransactionTag = (type: CustomerLedgerTransactionType) => {
 
 const CustomerLedgerReport = () => {
   const { query, setQuery } = useQueryParams<ICustomerLedgerQuery>();
-  const { data, isLoading, isFetching } = useGetCustomerLedgerQuery(query, {
-    skip: !query?.from_date || !query?.to_date,
-  });
+  const { data, isLoading, isFetching } = useGetCustomerLedgerQuery(query);
 
   const summary = data?.summary || {
     total_debit: 0,

@@ -23,13 +23,7 @@ const customerLedgerEndpoints = api.injectEndpoints({
         CREATE_TAG('CUSTOMER'),
       ],
     }),
-    getCustomerBalance: build.query<Response<ICustomerLedgerSummary>, number | string>({
-      query: (id) => ({
-        url: `/report/customer-ledger/balance/${id}`,
-      }),
-      providesTags: () => [CREATE_TAG('CUSTOMER_LEDGER')],
-    }),
   }),
 });
 
-export const { useGetCustomerLedgerQuery, useGetCustomerBalanceQuery } = customerLedgerEndpoints;
+export const { useGetCustomerLedgerQuery } = customerLedgerEndpoints;

@@ -21,7 +21,7 @@ type Props = {
 };
 
 const CustomerInputs = ({ onFinish, loading, form, editMode }: Props) => {
-  const { isBranch } = useActiveLocation();
+  const { isBranch, isWarehouse } = useActiveLocation();
   const customerType = Form.useWatch('customer_type', form);
   const showCompanyName = customerType === 'WHOLESALE' || customerType === 'CORPORATE';
 
@@ -31,10 +31,27 @@ const CustomerInputs = ({ onFinish, loading, form, editMode }: Props) => {
     }
   };
 
+  const handleFinish = (values: ICreateCustomer) => {
+    onFinish({
+      ...values,
+      first_name: values.first_name.trim(),
+      last_name: values.last_name?.trim(),
+      company_name: values.company_name?.trim(),
+      email: values.email?.trim(),
+      phone: values.phone.trim(),
+      address: values.address?.trim(),
+      notes: values.notes?.trim(),
+      avatar:
+        typeof values.avatar === 'string'
+          ? values.avatar.trim()
+          : values.avatar,
+    });
+  };
+
   return (
     <Form<ICreateCustomer>
       form={form}
-      onFinish={onFinish}
+      onFinish={handleFinish}
       onValuesChange={handleValuesChange}
       layout='vertical'
       initialValues={{
@@ -56,7 +73,7 @@ const CustomerInputs = ({ onFinish, loading, form, editMode }: Props) => {
             lg={8}
           />
         )}
-        {!isBranch && (
+        {!isBranch && !isWarehouse && (
           <SelectBranch
             name='branch_id'
             label='Branch'
@@ -84,6 +101,7 @@ const CustomerInputs = ({ onFinish, loading, form, editMode }: Props) => {
             name='company_name'
             label='Company Name'
             placeholder='Enter company or business name'
+            rules={[{ max: 200 }]}
             md={12}
             lg={8}
           />
@@ -93,12 +111,14 @@ const CustomerInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='First Name'
           placeholder='Enter first name'
           required
+          rules={[{ max: 100 }, { whitespace: true }]}
           md={12}
           lg={8}
         />
         <FormInputText
           name='last_name'
           label='Last Name'
+          rules={[{ max: 100 }]}
           placeholder='Enter last name'
           md={12}
           lg={8}
@@ -107,6 +127,16 @@ const CustomerInputs = ({ onFinish, loading, form, editMode }: Props) => {
           name='phone'
           label='Phone Number'
           required
+          rules={[
+            {
+              validator: (_, value: unknown) =>
+                typeof value !== 'string' || value.length <= 30
+                  ? Promise.resolve()
+                  : Promise.reject(
+                      new Error('Phone Number must be at most 30 characters'),
+                    ),
+            },
+          ]}
           md={12}
           lg={8}
         />
@@ -115,6 +145,7 @@ const CustomerInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='Email Address'
           placeholder='Enter email address'
           required={false}
+          rules={[{ max: 255 }]}
           md={12}
           lg={8}
         />
@@ -123,6 +154,9 @@ const CustomerInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='Credit Limit'
           placeholder='Enter credit limit'
           min={0}
+          max={999999999999.99}
+          precision={2}
+          step={0.01}
           md={12}
           lg={8}
         />
@@ -131,6 +165,9 @@ const CustomerInputs = ({ onFinish, loading, form, editMode }: Props) => {
           label='Credit Period (Days)'
           placeholder='Enter days'
           min={0}
+          max={2147483647}
+          precision={0}
+          step={1}
           md={12}
           lg={8}
         />
@@ -141,6 +178,9 @@ const CustomerInputs = ({ onFinish, loading, form, editMode }: Props) => {
               label='Opening Balance'
               placeholder='Enter opening balance'
               min={0}
+              max={999999999999.99}
+              precision={2}
+              step={0.01}
               md={12}
               lg={8}
             />

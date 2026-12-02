@@ -14,7 +14,6 @@ export interface ICreateCustomer {
   credit_period_days?: number;
   opening_balance?: number;
   opening_balance_type?: 'DEBIT' | 'CREDIT';
-  current_balance?: number;
   avatar?: string | UploadFile[];
   upload_avatar?: UploadFile[];
   notes?: string;
@@ -69,8 +68,8 @@ export interface ICustomerQuery {
   skip?: number;
   page?: number;
   search?: string;
-  status?: string;
-  customer_type?: string;
+  status?: 'ACTIVE' | 'INACTIVE' | 'BANNED' | '';
+  customer_type?: 'RETAIL' | 'WHOLESALE' | 'CORPORATE' | 'WALK_IN' | '';
   branch_id?: number | string;
 }
 
