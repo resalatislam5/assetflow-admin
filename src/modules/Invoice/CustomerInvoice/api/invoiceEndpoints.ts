@@ -1,4 +1,4 @@
-﻿import { api } from '../../../../app/api/api';
+import { api } from '../../../../app/api/api';
 import { CREATE_TAG } from '../../../../app/utils/CreateTags';
 import type { Response } from '../../../../common/types/common.type';
 import type {
@@ -79,7 +79,14 @@ const invoiceEndpoints = api.injectEndpoints({
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: () => [CREATE_TAG('INVOICE'), CREATE_TAG('ORDER')],
+      invalidatesTags: () => [
+        CREATE_TAG('INVOICE'),
+        CREATE_TAG('ORDER'),
+        CREATE_TAG('MONEY_RECEIPT'),
+        CREATE_TAG('ACCOUNT'),
+        CREATE_TAG('CUSTOMER'),
+        CREATE_TAG('CUSTOMER_LEDGER'),
+      ],
     }),
 
     deleteOrder: build.mutation<Response<string>, string | number>({

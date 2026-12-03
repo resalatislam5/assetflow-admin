@@ -4,7 +4,6 @@ import {
   DeleteOutlined,
   DollarOutlined,
   EnvironmentOutlined,
-  EyeInvisibleOutlined,
   EyeOutlined,
   GlobalOutlined,
   HistoryOutlined,
@@ -58,6 +57,7 @@ import {
 import POSPaymentModal from '../components/POSPaymentModal';
 import POSThermalReceiptModal from '../components/POSThermalReceiptModal';
 import POSVariantPickerModal from '../components/POSVariantPickerModal';
+import POSQuickCustomerModal from '../components/POSQuickCustomerModal';
 import type {
   IHeldPOSBill,
   IPOSCartItem,
@@ -69,6 +69,14 @@ import type {
   IViewProduct,
 } from '../../../Catalog/Product/types/productTypes';
 
+interface ICostRow {
+  label: string;
+  variant_name?: string;
+  unit_name?: string;
+  purchase_price: number;
+  selling_price: number;
+}
+
 const HELD_BILLS_STORAGE_KEY = 'assetflow_pos_held_bills';
 
 const loadHeldBills = (): IHeldPOSBill[] => {
@@ -76,7 +84,16 @@ const loadHeldBills = (): IHeldPOSBill[] => {
     const raw = localStorage.getItem(HELD_BILLS_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as IHeldPOSBill[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as IHeldPOSBill[]).map((bill) => ({
+      ...bill,
+      items: bill.items.map((item) => ({
+        ...item,
+        discount_value: Number(item.discount_value || item.discount_amount || 0),
+        discount_type:
+          item.discount_type === 'PERCENT' ? 'PERCENT' : 'FIXED',
+      })),
+    }));
   } catch {
     return [];
   }
@@ -101,13 +118,14 @@ const POSTerminalPage = () => {
   const [receiptModalOpen, setReceiptModalOpen] = useState<boolean>(false);
   const [completedOrder, setCompletedOrder] =
     useState<IPOSCompletedOrder | null>(null);
-  const [revealedCostProductIds, setRevealedCostProductIds] = useState<
-    Set<number | string>
-  >(new Set());
+  const [costModalProduct, setCostModalProduct] =
+    useState<IViewProduct | null>(null);
   const [heldBills, setHeldBills] = useState<IHeldPOSBill[]>(loadHeldBills);
   const [heldBillsModalOpen, setHeldBillsModalOpen] = useState<boolean>(false);
   const [variantModalProduct, setVariantModalProduct] =
     useState<IViewProduct | null>(null);
+  const [quickCustomerModalOpen, setQuickCustomerModalOpen] =
+    useState<boolean>(false);
 
   const barcodeInputRef = useRef<InputRef>(null);
 
@@ -134,21 +152,20 @@ const POSTerminalPage = () => {
     }
   }, [heldBills]);
 
-  const toggleRevealCost = (
-    e: React.MouseEvent,
-    productId: number | string,
-  ) => {
-    e.stopPropagation();
-    setRevealedCostProductIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(productId)) {
-        next.delete(productId);
-      } else {
-        next.add(productId);
+  const handleOpenCostModal = useCallback(
+    async (e: React.MouseEvent, productId: number | string) => {
+      e.stopPropagation();
+      try {
+        const response = await triggerProductDetails(productId).unwrap();
+        if (response.data) {
+          setCostModalProduct(response.data);
+        }
+      } catch {
+        return;
       }
-      return next;
-    });
-  };
+    },
+    [triggerProductDetails],
+  );
 
   const getOtherCartBaseQty = (
     items: IPOSCartItem[],
@@ -166,6 +183,18 @@ const POSTerminalPage = () => {
       }
       return sum;
     }, 0);
+
+  const calculateLineDiscount = (
+    subtotal: number,
+    discountType: 'FIXED' | 'PERCENT',
+    discountValue: number,
+  ): number => {
+    if (discountType === 'PERCENT') {
+      const percentage = Math.min(100, Math.max(0, discountValue));
+      return Number(((subtotal * percentage) / 100).toFixed(2));
+    }
+    return Math.min(subtotal, Math.max(0, discountValue));
+  };
 
   const addResolvedItemToCart = useCallback(
     (itemInput: {
@@ -251,7 +280,12 @@ const POSTerminalPage = () => {
           const effectiveUnitPrice =
             tierPrice !== undefined ? tierPrice : defaultUnitPrice;
           const subtotal = Math.round(newQty * effectiveUnitPrice * 100) / 100;
-          const total = Math.max(0, subtotal - existing.discount_amount);
+          const discountAmount = calculateLineDiscount(
+            subtotal,
+            existing.discount_type,
+            existing.discount_value,
+          );
+          const total = Math.max(0, subtotal - discountAmount);
           next[existingIdx] = {
             ...existing,
             quantity: newQty,
@@ -259,6 +293,7 @@ const POSTerminalPage = () => {
             unit_price: effectiveUnitPrice,
             is_tier_applied: tierPrice !== undefined,
             subtotal_amount: subtotal,
+            discount_amount: discountAmount,
             total_amount: total,
           };
           return next;
@@ -310,6 +345,8 @@ const POSTerminalPage = () => {
           quantity: initialQty,
           available_stock: itemInput.available_stock,
           discount_amount: 0,
+          discount_value: 0,
+          discount_type: 'FIXED',
           tax_amount: 0,
           subtotal_amount: initialSubtotal,
           total_amount: initialSubtotal,
@@ -660,7 +697,12 @@ const POSTerminalPage = () => {
               tierPrice !== undefined ? tierPrice : baseSellingPrice;
             const subtotal =
               Math.round(clampedQty * effectiveUnitPrice * 100) / 100;
-            const total = Math.max(0, subtotal - item.discount_amount);
+            const discountAmount = calculateLineDiscount(
+              subtotal,
+              item.discount_type,
+              item.discount_value,
+            );
+            const total = Math.max(0, subtotal - discountAmount);
             return {
               ...item,
               quantity: clampedQty,
@@ -668,6 +710,7 @@ const POSTerminalPage = () => {
               unit_price: effectiveUnitPrice,
               is_tier_applied: tierPrice !== undefined,
               subtotal_amount: subtotal,
+              discount_amount: discountAmount,
               total_amount: total,
             };
           }
@@ -719,7 +762,12 @@ const POSTerminalPage = () => {
         const effectiveUnitPrice =
           tierPrice !== undefined ? tierPrice : baseSellingPrice;
         const subtotal = Math.round(clamped * effectiveUnitPrice * 100) / 100;
-        const total = Math.max(0, subtotal - item.discount_amount);
+        const discountAmount = calculateLineDiscount(
+          subtotal,
+          item.discount_type,
+          item.discount_value,
+        );
+        const total = Math.max(0, subtotal - discountAmount);
         return {
           ...item,
           quantity: clamped,
@@ -727,6 +775,7 @@ const POSTerminalPage = () => {
           unit_price: effectiveUnitPrice,
           is_tier_applied: tierPrice !== undefined,
           subtotal_amount: subtotal,
+          discount_amount: discountAmount,
           total_amount: total,
         };
       }),
@@ -784,9 +833,18 @@ const POSTerminalPage = () => {
       );
       const effectivePrice =
         tierPrice !== undefined ? tierPrice : Number(newUnit.selling_price || 0);
-      const mergedDiscount =
-        target.discount_amount + (existingSameUnit?.discount_amount || 0);
+      const mergedDiscountValue =
+        target.discount_value + (existingSameUnit?.discount_value || 0);
+      const mergedDiscountType =
+        target.discount_type === existingSameUnit?.discount_type
+          ? target.discount_type
+          : 'FIXED';
       const subtotal = Math.round(combinedQty * effectivePrice * 100) / 100;
+      const mergedDiscount = calculateLineDiscount(
+        subtotal,
+        mergedDiscountType,
+        mergedDiscountValue,
+      );
       const total = Math.max(0, subtotal - mergedDiscount);
 
       return prev
@@ -807,6 +865,8 @@ const POSTerminalPage = () => {
             purchase_price: newUnit.purchase_price,
             is_tier_applied: tierPrice !== undefined,
             discount_amount: mergedDiscount,
+            discount_value: mergedDiscountValue,
+            discount_type: mergedDiscountType,
             subtotal_amount: subtotal,
             total_amount: total,
           };
@@ -816,6 +876,38 @@ const POSTerminalPage = () => {
 
   const handleRemoveItem = (cartKey: string) => {
     setCartItems((prev) => prev.filter((item) => item.cart_key !== cartKey));
+  };
+
+  const handleSetLineDiscount = (
+    cartKey: string,
+    discountType: 'FIXED' | 'PERCENT',
+    discountValue: number,
+  ) => {
+    setCartItems((prev) =>
+      prev.map((item) => {
+        if (item.cart_key !== cartKey) return item;
+        const subtotal = Number(
+          (item.quantity * item.unit_price).toFixed(2),
+        );
+        const normalizedValue =
+          discountType === 'PERCENT'
+            ? Math.min(100, Math.max(0, discountValue))
+            : Math.min(subtotal, Math.max(0, discountValue));
+        const discountAmount = calculateLineDiscount(
+          subtotal,
+          discountType,
+          normalizedValue,
+        );
+        return {
+          ...item,
+          discount_value: normalizedValue,
+          discount_type: discountType,
+          discount_amount: discountAmount,
+          subtotal_amount: subtotal,
+          total_amount: Math.max(0, subtotal - discountAmount),
+        };
+      }),
+    );
   };
 
   const handleClearCart = () => {
@@ -1011,7 +1103,6 @@ const POSTerminalPage = () => {
                   );
                   const stock = Number(product.stock_quantity ?? 0);
                   const isOutOfStock = stock <= 0;
-                  const isCostVisible = revealedCostProductIds.has(product.id);
                   const stockInfo = formatStockBreakdown(
                     stock,
                     product.unit || 'PCS',
@@ -1142,35 +1233,22 @@ const POSTerminalPage = () => {
                               }}
                             >
                               <Tooltip
-                                title={
-                                  isCostVisible
-                                    ? 'Hide Purchase Cost'
-                                    : 'View Purchase Cost'
-                                }
+                                title='View All Purchase Costs'
                               >
                                 <Button
                                   type='text'
                                   size='small'
                                   shape='circle'
                                   icon={
-                                    isCostVisible ? (
-                                      <EyeInvisibleOutlined
-                                        style={{
-                                          color: '#722ed1',
-                                          fontSize: 13,
-                                        }}
-                                      />
-                                    ) : (
-                                      <EyeOutlined
-                                        style={{
-                                          color: '#8c8c8c',
-                                          fontSize: 13,
-                                        }}
-                                      />
-                                    )
+                                    <EyeOutlined
+                                      style={{
+                                        color: '#722ed1',
+                                        fontSize: 13,
+                                      }}
+                                    />
                                   }
                                   onClick={(e) =>
-                                    toggleRevealCost(e, product.id)
+                                    handleOpenCostModal(e, product.id)
                                   }
                                   style={{
                                     width: 24,
@@ -1291,23 +1369,6 @@ const POSTerminalPage = () => {
                             </div>
                           )}
 
-                          {isCostVisible && (
-                            <Tag
-                              color='purple'
-                              style={{
-                                fontSize: 10,
-                                margin: 0,
-                                padding: '1px 6px',
-                                borderRadius: 4,
-                                fontWeight: 600,
-                              }}
-                            >
-                              Cost: ৳
-                              {Number(
-                                product.purchase_price || 0,
-                              ).toLocaleString()}
-                            </Tag>
-                          )}
                         </div>
                       </Card>
                     </Col>
@@ -1362,16 +1423,32 @@ const POSTerminalPage = () => {
             }
           >
             <div style={{ marginBottom: 12 }}>
-              <SelectCustomer
-                name='customer_id'
-                label='Customer'
-                placeholder='Select Customer (Default: Walk-in)'
-                allowClear
-                value={selectedCustomerId}
-                onChange={(val) =>
-                  setSelectedCustomerId(val ? Number(val) : undefined)
-                }
-              />
+              <Space.Compact style={{ width: '100%' }}>
+                <SelectCustomer
+                  name='customer_id'
+                  label='Customer'
+                  placeholder='Select Customer'
+                  allowClear
+                  standalone
+                  value={selectedCustomerId}
+                  onChange={(val) =>
+                    setSelectedCustomerId(val ? Number(val) : undefined)
+                  }
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  icon={<PlusOutlined />}
+                  onClick={() => setQuickCustomerModalOpen(true)}
+                >
+                  New
+                </Button>
+                <Button
+                  type={selectedCustomerId ? 'default' : 'primary'}
+                  onClick={() => setSelectedCustomerId(undefined)}
+                >
+                  Walk-in
+                </Button>
+              </Space.Compact>
             </div>
 
             <div
@@ -1520,6 +1597,50 @@ const POSTerminalPage = () => {
                         </Space>
                       );
                     },
+                  },
+                  {
+                    title: 'Discount',
+                    key: 'discount',
+                    width: 118,
+                    align: 'center',
+                    render: (_, item) => (
+                      <Space direction='vertical' size={2}>
+                        <Segmented
+                          size='small'
+                          value={item.discount_type}
+                          onChange={(value) =>
+                            handleSetLineDiscount(
+                              item.cart_key,
+                              value as 'FIXED' | 'PERCENT',
+                              item.discount_value,
+                            )
+                          }
+                          options={[
+                            { label: '৳', value: 'FIXED' },
+                            { label: '%', value: 'PERCENT' },
+                          ]}
+                        />
+                        <InputNumber
+                          size='small'
+                          min={0}
+                          max={
+                            item.discount_type === 'PERCENT'
+                              ? 100
+                              : item.quantity * item.unit_price
+                          }
+                          precision={item.discount_type === 'PERCENT' ? 2 : 2}
+                          value={item.discount_value}
+                          onChange={(value) =>
+                            handleSetLineDiscount(
+                              item.cart_key,
+                              item.discount_type,
+                              Number(value || 0),
+                            )
+                          }
+                          style={{ width: 82 }}
+                        />
+                      </Space>
+                    ),
                   },
                   {
                     title: 'Total',
@@ -1680,6 +1801,97 @@ const POSTerminalPage = () => {
         onClose={() => setVariantModalProduct(null)}
         onSelectVariant={handleSelectVariant}
       />
+
+      <POSQuickCustomerModal
+        open={quickCustomerModalOpen}
+        onClose={() => setQuickCustomerModalOpen(false)}
+        onCreated={(customer) => {
+          setSelectedCustomerId(customer.id);
+          setQuickCustomerModalOpen(false);
+        }}
+      />
+
+      <Modal
+        open={Boolean(costModalProduct)}
+        onCancel={() => setCostModalProduct(null)}
+        footer={[
+          <Button key='close' onClick={() => setCostModalProduct(null)}>
+            Close
+          </Button>,
+        ]}
+        title={
+          costModalProduct
+            ? `Purchase Costs — ${costModalProduct.title}`
+            : 'Purchase Costs'
+        }
+        width={620}
+        centered
+      >
+        {costModalProduct && (
+          <Table<ICostRow>
+            size='small'
+            pagination={false}
+            rowKey={(row) =>
+              `${row.label}-${row.variant_name || ''}-${row.unit_name || ''}`
+            }
+            dataSource={[
+              {
+                label: 'Base Product',
+                variant_name: undefined,
+                unit_name: costModalProduct.unit_name || costModalProduct.unit,
+                purchase_price: Number(costModalProduct.purchase_price || 0),
+                selling_price: Number(costModalProduct.base_price || 0),
+              },
+              ...(costModalProduct.variants || []).map((variant) => ({
+                label: 'Variant',
+                variant_name: variant.variant_name,
+                unit_name: costModalProduct.unit_name || costModalProduct.unit,
+                purchase_price: Number(variant.purchase_price || 0),
+                selling_price: Number(
+                  variant.special_price || variant.price || variant.mrp || 0,
+                ),
+              })),
+              ...(costModalProduct.product_units || []).map((unit) => ({
+                label: 'Unit',
+                variant_name: unit.variant_name || undefined,
+                unit_name:
+                  unit.unit_name || unit.unit_code || `Unit ${unit.unit_id}`,
+                purchase_price: Number(unit.purchase_price || 0),
+                selling_price: Number(unit.selling_price || 0),
+              })),
+            ]}
+            columns={[
+              {
+                title: 'Price Type',
+                dataIndex: 'label',
+                width: 110,
+              },
+              {
+                title: 'Variant',
+                dataIndex: 'variant_name',
+                render: (value: string | undefined) => value || '-',
+              },
+              {
+                title: 'Unit',
+                dataIndex: 'unit_name',
+                render: (value: string | undefined) => value || '-',
+              },
+              {
+                title: 'Purchase Price',
+                dataIndex: 'purchase_price',
+                align: 'right',
+                render: (value: number) => `৳${value.toLocaleString()}`,
+              },
+              {
+                title: 'Selling Price',
+                dataIndex: 'selling_price',
+                align: 'right',
+                render: (value: number) => `৳${value.toLocaleString()}`,
+              },
+            ]}
+          />
+        )}
+      </Modal>
 
       <Modal
         open={heldBillsModalOpen}

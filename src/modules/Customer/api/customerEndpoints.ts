@@ -24,7 +24,7 @@ const customerEndpoints = api.injectEndpoints({
       providesTags: () => [CREATE_TAG('CUSTOMER')],
     }),
     createCustomer: build.mutation<
-      Response<string>,
+      Response<IViewCustomer>,
       ICreateCustomer | FormData
     >({
       query: (body) => ({

@@ -3,6 +3,11 @@ import { FormInputSelect } from '../Form/FormIInput';
 import { SelectAccount } from './Select';
 
 export type PaymentMethodType = 'CASH' | 'BANK' | 'MOBILE_BANKING';
+export type ExtendedPaymentMethodType =
+  | PaymentMethodType
+  | 'CARD'
+  | 'CHEQUE'
+  | 'OTHER';
 
 export interface PaymentMethodWithAccountProps {
   form?: FormInstance;
@@ -12,6 +17,7 @@ export interface PaymentMethodWithAccountProps {
   accountLabel?: string;
   required?: boolean;
   disabled?: boolean;
+  includeExtendedMethods?: boolean;
   xs?: number;
   sm?: number;
   md?: number;
@@ -24,7 +30,7 @@ export interface PaymentMethodWithAccountProps {
   accountSm?: number;
   accountMd?: number;
   accountLg?: number;
-  allowedMethods?: PaymentMethodType[];
+  allowedMethods?: ExtendedPaymentMethodType[];
   accountCategory?: string;
 }
 
@@ -32,6 +38,18 @@ const DEFAULT_PAYMENT_METHODS: { label: string; value: PaymentMethodType }[] = [
   { label: 'Cash', value: 'CASH' },
   { label: 'Bank', value: 'BANK' },
   { label: 'Mobile Banking', value: 'MOBILE_BANKING' },
+];
+
+const EXTENDED_PAYMENT_METHODS: {
+  label: string;
+  value: ExtendedPaymentMethodType;
+}[] = [
+  { label: 'Cash', value: 'CASH' },
+  { label: 'Bank Transfer', value: 'BANK' },
+  { label: 'Mobile Banking', value: 'MOBILE_BANKING' },
+  { label: 'Card Payment', value: 'CARD' },
+  { label: 'Cheque', value: 'CHEQUE' },
+  { label: 'Other', value: 'OTHER' },
 ];
 
 export const PaymentMethodWithAccount = ({
@@ -42,6 +60,7 @@ export const PaymentMethodWithAccount = ({
   accountLabel = 'Disbursement Account',
   required = false,
   disabled = false,
+  includeExtendedMethods = false,
   xs = 24,
   sm = 24,
   md,
@@ -59,17 +78,30 @@ export const PaymentMethodWithAccount = ({
 }: PaymentMethodWithAccountProps) => {
   const watchedMethod = Form.useWatch(methodName, form);
 
-  const filteredMethodOptions = allowedMethods
-    ? DEFAULT_PAYMENT_METHODS.filter((m) => allowedMethods.includes(m.value))
+  const baseMethods = includeExtendedMethods
+    ? EXTENDED_PAYMENT_METHODS
     : DEFAULT_PAYMENT_METHODS;
+
+  const filteredMethodOptions = allowedMethods
+    ? baseMethods.filter((m) => allowedMethods.includes(m.value))
+    : baseMethods;
 
   const isMethodSelected = Boolean(watchedMethod);
   const isAccountDisabled = disabled || !isMethodSelected;
 
-  const resolvedAccountType =
-    watchedMethod === 'CASH' || watchedMethod === 'BANK' || watchedMethod === 'MOBILE_BANKING'
-      ? watchedMethod
-      : '__NONE__';
+  const resolvedAccountType = !isMethodSelected
+    ? '__NONE__'
+    : watchedMethod === 'CASH'
+      ? 'CASH'
+      : watchedMethod === 'BANK' ||
+          watchedMethod === 'CARD' ||
+          watchedMethod === 'CHEQUE'
+        ? 'BANK'
+        : watchedMethod === 'MOBILE_BANKING'
+          ? 'MOBILE_BANKING'
+          : watchedMethod === 'OTHER' && includeExtendedMethods
+            ? undefined
+            : '__NONE__';
 
   const finalMethodXs = methodXs ?? xs;
   const finalMethodSm = methodSm ?? sm;
@@ -87,6 +119,7 @@ export const PaymentMethodWithAccount = ({
         name={methodName}
         label={methodLabel}
         placeholder={`Select ${methodLabel.toLowerCase()}`}
+        required={required}
         disabled={disabled}
         options={filteredMethodOptions}
         onChange={() => {
@@ -104,7 +137,7 @@ export const PaymentMethodWithAccount = ({
         label={accountLabel}
         placeholder={!isMethodSelected ? 'Select payment type first' : `Select ${accountLabel.toLowerCase()}`}
         disabled={isAccountDisabled}
-        accountType={isMethodSelected ? resolvedAccountType : '__NONE__'}
+        accountType={resolvedAccountType}
         accountCategory={accountCategory}
         required={required}
         rules={

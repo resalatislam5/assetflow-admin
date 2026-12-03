@@ -235,6 +235,7 @@ export interface ICreateOrder {
   payment_method: string;
   shipping_amount?: number;
   discount_amount?: number;
+  tax_amount?: number;
   coupon_code?: string;
   coupon_approval_pin?: string;
   points_to_redeem?: number;

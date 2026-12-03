@@ -560,7 +560,7 @@ export const AppRoutes: IAppRoutes[] = [
   {
     path: '/orders/money-receipts',
     element: <MoneyReceiptList />,
-    name: 'ORDER',
+    name: 'MONEY_RECEIPT',
     isGuarded: true,
   },
   {
@@ -584,7 +584,7 @@ export const AppRoutes: IAppRoutes[] = [
   {
     path: '/orders/returns',
     element: <InvoiceReturnList />,
-    name: 'ORDER',
+    name: 'INVOICE_RETURN',
     isGuarded: true,
   },
   {

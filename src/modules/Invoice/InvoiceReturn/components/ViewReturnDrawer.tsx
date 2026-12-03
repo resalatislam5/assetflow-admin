@@ -1,13 +1,34 @@
-﻿import { Card, Descriptions, Divider, Spin, Table, Tag } from 'antd';
+import { DollarOutlined } from '@ant-design/icons';
+import {
+  Button,
+  Card,
+  Descriptions,
+  Divider,
+  Space,
+  Spin,
+  Table,
+  Tag,
+} from 'antd';
+import { openModal } from '../../../../app/features/modalSlice';
+import { useAppDispatch } from '../../../../app/hooks/hooks';
+import useCheckPermission from '../../../../common/hooks/useCheckPermission';
 import { dateAndTimeFormat } from '../../../../common/utils/helper.function';
+import CreateCustomerRefund from '../../CustomerRefund/components/CreateCustomerRefund';
 import { useGetSingleOrderReturnQuery } from '../api/invoiceReturnEndpoints';
-import type { IOrderReturnItem, ReturnReason, ReturnStatus } from '../types/invoiceReturnTypes';
+import PrintReturnCreditNote from './PrintReturnCreditNote';
+import type {
+  IInvoiceReturnItem,
+  ReturnReason,
+  ReturnStatus,
+} from '../types/invoiceReturnTypes';
 
 type Props = {
   id: number | string;
 };
 
 const ViewReturnDrawer = ({ id }: Props) => {
+  const dispatch = useAppDispatch();
+  const { can_create: canCreateRefund } = useCheckPermission('CUSTOMER_REFUND');
   const { data, isLoading } = useGetSingleOrderReturnQuery(id);
   const record = data?.data;
 
@@ -27,16 +48,8 @@ const ViewReturnDrawer = ({ id }: Props) => {
     switch (status) {
       case 'PENDING':
         return <Tag color='orange'>PENDING</Tag>;
-      case 'REQUESTED':
-        return <Tag color='orange'>REQUESTED</Tag>;
       case 'APPROVED':
         return <Tag color='blue'>APPROVED</Tag>;
-      case 'PICKED_UP':
-        return <Tag color='geekblue'>PICKED UP</Tag>;
-      case 'RECEIVED':
-        return <Tag color='purple'>RECEIVED</Tag>;
-      case 'REFUNDED':
-        return <Tag color='cyan'>REFUNDED</Tag>;
       case 'COMPLETED':
         return <Tag color='green'>COMPLETED</Tag>;
       case 'REJECTED':
@@ -56,28 +69,68 @@ const ViewReturnDrawer = ({ id }: Props) => {
         return 'Exchange Request';
       case 'CUSTOMER_RETURN':
         return 'Customer Return';
-      case 'DAMAGED_IN_TRANSIT':
-        return 'Damaged During Delivery';
-      case 'SIZE_FIT_ISSUE':
-        return 'Size / Fit Issue';
-      case 'NOT_AS_DESCRIBED':
-        return 'Not as Described on Site';
-      case 'CHANGE_OF_MIND':
-        return 'Customer Changed Mind';
       case 'OTHER':
       default:
         return 'Other';
     }
   };
 
+  const canIssueRefund =
+    canCreateRefund &&
+    (record.status === 'APPROVED' || record.status === 'COMPLETED') &&
+    record.refund_status !== 'COMPLETED';
+
   return (
     <Card size='small' className='modal-container'>
-      <Descriptions bordered size='small' column={{ xs: 1, sm: 2 }} style={{ marginBottom: 16 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 8,
+          marginBottom: 12,
+        }}
+      >
+        <PrintReturnCreditNote record={record} />
+        {canIssueRefund && (
+          <Button
+            type='primary'
+            icon={<DollarOutlined />}
+            onClick={() =>
+              dispatch(
+                openModal({
+                  title: `Issue Refund — ${record.return_number}`,
+                  content: (
+                    <CreateCustomerRefund
+                      defaultCustomerId={record.customer_id}
+                      defaultOrderId={record.invoice_id}
+                      defaultReturnId={record.id}
+                      defaultAmount={Number(record.refund_amount || 0)}
+                    />
+                  ),
+                  open: true,
+                  width: 1000,
+                }),
+              )
+            }
+          >
+            Issue Refund
+          </Button>
+        )}
+      </div>
+
+      <Descriptions
+        bordered
+        size='small'
+        column={{ xs: 1, sm: 2 }}
+        style={{ marginBottom: 16 }}
+      >
         <Descriptions.Item label='Return Number'>
           <Tag color='purple'>{record.return_number}</Tag>
         </Descriptions.Item>
         <Descriptions.Item label='Invoice Number'>
-          <strong>{record.invoice_number || record.order_number}</strong>
+          <strong>{record.invoice_number || '—'}</strong>
         </Descriptions.Item>
         <Descriptions.Item label='Branch'>
           <strong>{record.branch_name || 'Central / Default'}</strong>
@@ -86,7 +139,7 @@ const ViewReturnDrawer = ({ id }: Props) => {
           <strong>{record.warehouse_name || 'Central Warehouse'}</strong>
         </Descriptions.Item>
         <Descriptions.Item label='Customer Name'>
-          {record.customer_name || 'Customer'}
+          {record.customer_name || 'Guest Customer'}
         </Descriptions.Item>
         <Descriptions.Item label='Customer Phone'>
           {record.customer_phone || 'N/A'}
@@ -97,7 +150,7 @@ const ViewReturnDrawer = ({ id }: Props) => {
         <Descriptions.Item label='Refund Status'>
           <Tag
             color={
-              record.refund_status === 'PROCESSED' || record.refund_status === 'COMPLETED'
+              record.refund_status === 'COMPLETED'
                 ? 'green'
                 : record.refund_status === 'REJECTED'
                   ? 'red'
@@ -108,33 +161,38 @@ const ViewReturnDrawer = ({ id }: Props) => {
           </Tag>
         </Descriptions.Item>
         <Descriptions.Item label='Refund Amount'>
-          <strong style={{ color: '#0958d9' }}>৳{Number(record.refund_amount || 0).toLocaleString()}</strong>
+          <strong style={{ color: '#0958d9' }}>
+            ৳{Number(record.refund_amount || 0).toLocaleString()}
+          </strong>
         </Descriptions.Item>
         <Descriptions.Item label='Return Reason'>
           <Tag color='magenta'>{getReasonLabel(record.return_reason)}</Tag>
         </Descriptions.Item>
+        <Descriptions.Item label='Return Date'>
+          {record.return_date
+            ? dateAndTimeFormat(record.return_date, 'DD MMM YYYY')
+            : dateAndTimeFormat(record.created_at, 'DD MMM YYYY')}
+        </Descriptions.Item>
+        <Descriptions.Item label='Processed By'>
+          {record.processed_by_name || 'Pending assignment'}
+        </Descriptions.Item>
         <Descriptions.Item label='Date Created'>
           {dateAndTimeFormat(record.created_at)}
         </Descriptions.Item>
-        <Descriptions.Item label='Processed By'>
-          {record.admin_name || 'Pending assignment'}
-        </Descriptions.Item>
-        <Descriptions.Item label='Customer Notes' span={2}>
-          {record.customer_notes || 'None'}
-        </Descriptions.Item>
-        <Descriptions.Item label='Admin Notes' span={2}>
-          {record.admin_notes || 'None'}
+        <Descriptions.Item label='Notes'>
+          {record.notes || 'None'}
         </Descriptions.Item>
       </Descriptions>
 
       <Divider style={{ margin: '16px 0 12px' }}>Returned Items</Divider>
 
-      <Table<IOrderReturnItem>
+      <Table<IInvoiceReturnItem>
         dataSource={record.items || []}
         rowKey='id'
         size='small'
         pagination={false}
         bordered
+        scroll={{ x: 760 }}
         columns={[
           {
             title: 'Product Title',
@@ -155,40 +213,93 @@ const ViewReturnDrawer = ({ id }: Props) => {
             title: 'SKU',
             dataIndex: 'sku',
             key: 'sku',
-            width: 140,
+            width: 120,
             render: (sku: string) => <Tag color='purple'>{sku}</Tag>,
           },
           {
-            title: 'Unit Price',
-            dataIndex: 'unit_price',
-            key: 'unit_price',
-            width: 110,
-            align: 'right',
-            render: (price: number) => `৳${Number(price || 0).toLocaleString()}`,
+            title: 'Condition',
+            dataIndex: 'item_condition',
+            key: 'item_condition',
+            width: 100,
+            align: 'center',
+            render: (cond?: string) => (
+              <Tag color={cond === 'DAMAGED' ? 'red' : 'green'}>
+                {cond || 'GOOD'}
+              </Tag>
+            ),
           },
           {
             title: 'Returned Qty',
             dataIndex: 'quantity',
             key: 'quantity',
-            width: 110,
+            width: 130,
             align: 'center',
-            render: (qty: number) => <Tag color='red'>{qty}</Tag>,
+            render: (qty: number, item) => (
+              <div>
+                <Tag color='red'>
+                  {qty} {item.unit_name || ''}
+                </Tag>
+                {Number(item.conversion_factor || 1) !== 1 &&
+                  item.base_quantity !== undefined && (
+                    <div style={{ fontSize: 11, color: '#64748b' }}>
+                      Base: {item.base_quantity}
+                    </div>
+                  )}
+              </div>
+            ),
+          },
+          {
+            title: 'Batch / Serials',
+            key: 'tracking',
+            width: 160,
+            render: (_, item) => {
+              const hasSerials =
+                item.serial_numbers && item.serial_numbers.length > 0;
+              if (!item.batch_number && !hasSerials) {
+                return <span style={{ color: '#999' }}>-</span>;
+              }
+              return (
+                <Space direction='vertical' size={2}>
+                  {item.batch_number && (
+                    <Tag color='cyan'>{item.batch_number}</Tag>
+                  )}
+                  {hasSerials && (
+                    <Space wrap size={[4, 4]}>
+                      {item.serial_numbers?.map((sn) => (
+                        <Tag key={sn}>{sn}</Tag>
+                      ))}
+                    </Space>
+                  )}
+                </Space>
+              );
+            },
+          },
+          {
+            title: 'Unit Price',
+            dataIndex: 'unit_price',
+            key: 'unit_price',
+            width: 100,
+            align: 'right',
+            render: (price: number) => `৳${Number(price || 0).toLocaleString()}`,
           },
           {
             title: 'Refund Amount',
             dataIndex: 'refund_amount',
             key: 'refund_amount',
-            width: 130,
+            width: 120,
             align: 'right',
             render: (amt: number) => (
-              <strong style={{ color: '#0958d9' }}>৳{Number(amt || 0).toLocaleString()}</strong>
+              <strong style={{ color: '#0958d9' }}>
+                ৳{Number(amt || 0).toLocaleString()}
+              </strong>
             ),
           },
           {
             title: 'Specific Reason',
             dataIndex: 'reason',
             key: 'reason',
-            render: (reason) => reason || <span style={{ color: '#999' }}>-</span>,
+            render: (reason) =>
+              reason || <span style={{ color: '#999' }}>-</span>,
           },
         ]}
       />

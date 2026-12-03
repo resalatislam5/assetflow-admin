@@ -26,6 +26,8 @@ export interface IPOSCartItem {
   quantity: number;
   available_stock: number;
   discount_amount: number;
+  discount_value: number;
+  discount_type: 'FIXED' | 'PERCENT';
   tax_amount: number;
   subtotal_amount: number;
   total_amount: number;

@@ -2,6 +2,7 @@ import {
   ArrowLeftOutlined,
   DollarOutlined,
   EditOutlined,
+  RollbackOutlined,
   SyncOutlined,
 } from '@ant-design/icons';
 import {
@@ -26,6 +27,7 @@ import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import { useGetSingleOrderQuery } from '../api/invoiceEndpoints';
 import UpdateInvoiceStatusModal from '../components/UpdateInvoiceStatusModal';
 import UpdatePaymentStatusModal from '../components/UpdatePaymentStatusModal';
+import CreateInvoiceReturnModal from '../../InvoiceReturn/components/CreateInvoiceReturnModal';
 import type {
   IOrderItem,
   IOrderPaymentItem,
@@ -38,6 +40,7 @@ const OrderDetailPage = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { can_update } = useCheckPermission('INVOICE');
+  const { can_create: canCreateReturn } = useCheckPermission('INVOICE_RETURN');
 
   const { data, isLoading } = useGetSingleOrderQuery(id || '');
   const order = data?.data;
@@ -201,6 +204,27 @@ const OrderDetailPage = () => {
           >
             Update Payment
           </Button>
+
+          {canCreateReturn &&
+            (order.status === 'COMPLETED' || order.status === 'DELIVERED') && (
+              <Button
+                icon={<RollbackOutlined />}
+                onClick={() =>
+                  dispatch(
+                    openModal({
+                      title: `Create Return — ${displayNum}`,
+                      content: (
+                        <CreateInvoiceReturnModal defaultInvoiceId={order.id} />
+                      ),
+                      open: true,
+                      width: 1000,
+                    }),
+                  )
+                }
+              >
+                Create Return
+              </Button>
+            )}
         </Space>
       </div>
 

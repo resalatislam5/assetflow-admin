@@ -1,15 +1,22 @@
 import {
+  Button,
   Card,
   Col,
   Divider,
   Form,
+  InputNumber,
   Row,
+  Segmented,
+  Space,
   Statistic,
+  Switch,
+  Table,
+  Typography,
   theme,
 } from 'antd';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useAppDispatch } from '../../../../app/hooks/hooks';
-import { closeModal } from '../../../../app/features/modalSlice';
+import type { TableColumnsType } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
+import { useAppSelector } from '../../../../app/hooks/hooks';
 import FromSubmit from '../../../../common/Button/FromSubmit';
 import {
   FormFileUpload,
@@ -22,22 +29,32 @@ import {
 import {
   PaymentMethodWithAccount,
   SelectBranch,
+  SelectCustomer,
   SelectOrder,
 } from '../../../../common/SelectWithApi';
 import type { IOrderSelect } from '../../../../common/SelectWithApi';
+import { useGetOrderSelectQuery } from '../../../../common/SelectWithApi/SelectEndpoints';
 import { sanitizeFormData } from '../../../../common/utils/sanitizeFormData';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
 import { useCreateMoneyReceiptMutation } from '../api/moneyReceiptEndpoints';
 import type {
   ICreateMoneyReceipt,
   MoneyReceiptChargeType,
-  MoneyReceiptPaymentType,
+  MoneyReceiptMode,
 } from '../types/moneyReceiptTypes';
 import dayjs from 'dayjs';
+
+const { Text } = Typography;
 
 const CHARGE_TYPE_OPTIONS = [
   { label: 'Fixed', value: 'FIXED' },
   { label: 'Percentage (%)', value: 'PERCENTAGE' },
+];
+
+const MODE_OPTIONS = [
+  { label: 'Single Invoice', value: 'INVOICE' },
+  { label: 'Multi-Invoice', value: 'MULTI_INVOICE' },
+  { label: 'Customer Advance', value: 'ADVANCE' },
 ];
 
 type Props = {
@@ -45,35 +62,75 @@ type Props = {
   defaultDueAmount?: number;
 };
 
+interface ICreateMoneyReceiptFormValues extends ICreateMoneyReceipt {
+  is_pending_clearance?: boolean;
+}
+
 const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
   const { token } = theme.useToken();
-  const [form] = Form.useForm<ICreateMoneyReceipt>();
-  const dispatch = useAppDispatch();
+  const [form] = Form.useForm<ICreateMoneyReceiptFormValues>();
   const { isBranch, selectedBranchId } = useActiveLocation();
   const [createReceipt, { isLoading }] = useCreateMoneyReceiptMutation();
+  const isModalOpen = useAppSelector((state) => state.modal.open);
 
-  const [selectedOrderInfo, setSelectedOrderInfo] = useState<IOrderSelect | undefined>();
+  const [receiptMode, setReceiptMode] = useState<MoneyReceiptMode>('INVOICE');
+  const [selectedOrderInfo, setSelectedOrderInfo] = useState<
+    IOrderSelect | undefined
+  >();
+  const [allocationMap, setAllocationMap] = useState<Record<number, number>>(
+    {},
+  );
 
+  const selectedCustomerId = Form.useWatch('customer_id', form);
   const selectedPaymentType = Form.useWatch('payment_type', form);
+  const selectedChequeDate = Form.useWatch('cheque_date', form);
+  const isPendingClearance = Form.useWatch('is_pending_clearance', form);
   const enteredAmount = Number(Form.useWatch('amount', form) || 0);
-  const chargeType = (Form.useWatch('charge_type', form) || 'FIXED') as MoneyReceiptChargeType;
+  const chargeType = (Form.useWatch('charge_type', form) ||
+    'FIXED') as MoneyReceiptChargeType;
   const chargeRate = Number(Form.useWatch('charge_rate', form) || 0);
 
-  const prevPaymentTypeRef = useRef<MoneyReceiptPaymentType | undefined>(selectedPaymentType);
+  const { data: customerInvoicesRes, isFetching: loadingCustomerInvoices } =
+    useGetOrderSelectQuery(
+      {
+        unpaid_only: true,
+        customer_id: selectedCustomerId,
+      },
+      {
+        skip: receiptMode !== 'MULTI_INVOICE' || !selectedCustomerId,
+      },
+    );
+
+  const customerUnpaidInvoices = useMemo(
+    () => customerInvoicesRes?.data || [],
+    [customerInvoicesRes],
+  );
 
   useEffect(() => {
-    if (prevPaymentTypeRef.current && prevPaymentTypeRef.current !== selectedPaymentType) {
-      form.setFieldValue('account_id', undefined);
+    if (!isModalOpen) {
+      form.resetFields();
+      setSelectedOrderInfo(undefined);
+      setAllocationMap({});
+      setReceiptMode('INVOICE');
     }
-    prevPaymentTypeRef.current = selectedPaymentType;
-  }, [selectedPaymentType, form]);
+  }, [isModalOpen, form]);
+
+  useEffect(() => {
+    if (
+      selectedPaymentType === 'CHEQUE' &&
+      selectedChequeDate &&
+      dayjs(selectedChequeDate).isAfter(dayjs(), 'day')
+    ) {
+      form.setFieldValue('is_pending_clearance', true);
+    }
+  }, [selectedPaymentType, selectedChequeDate, form]);
 
   const chargeAmount = useMemo(() => {
     if (chargeRate <= 0 || enteredAmount <= 0) return 0;
     if (chargeType === 'PERCENTAGE') {
       return Math.round(((enteredAmount * chargeRate) / 100) * 100) / 100;
     }
-    return chargeRate;
+    return Math.round(chargeRate * 100) / 100;
   }, [enteredAmount, chargeType, chargeRate]);
 
   const netAmount = useMemo(() => {
@@ -81,10 +138,44 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
   }, [enteredAmount, chargeAmount]);
 
   const dueAmount = useMemo(() => {
+    if (receiptMode !== 'INVOICE') return undefined;
     if (defaultDueAmount !== undefined) return defaultDueAmount;
-    if (selectedOrderInfo?.due_amount !== undefined) return Number(selectedOrderInfo.due_amount);
+    if (selectedOrderInfo?.due_amount !== undefined) {
+      return Number(selectedOrderInfo.due_amount);
+    }
     return undefined;
-  }, [defaultDueAmount, selectedOrderInfo]);
+  }, [receiptMode, defaultDueAmount, selectedOrderInfo]);
+
+  const totalAllocated = useMemo(() => {
+    return (
+      Math.round(
+        Object.values(allocationMap).reduce((sum, val) => sum + (val || 0), 0) *
+          100,
+      ) / 100
+    );
+  }, [allocationMap]);
+
+  const totalCustomerDue = useMemo(() => {
+    return (
+      Math.round(
+        customerUnpaidInvoices.reduce(
+          (sum, inv) => sum + Number(inv.due_amount || 0),
+          0,
+        ) * 100,
+      ) / 100
+    );
+  }, [customerUnpaidInvoices]);
+
+  const handleModeChange = (nextMode: MoneyReceiptMode) => {
+    setReceiptMode(nextMode);
+    setSelectedOrderInfo(undefined);
+    setAllocationMap({});
+    form.setFieldsValue({
+      order_id: undefined,
+      customer_id: undefined,
+      amount: undefined,
+    });
+  };
 
   const handleOrderSelect = (order: IOrderSelect) => {
     setSelectedOrderInfo(order);
@@ -93,12 +184,122 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
     }
   };
 
-  const onFinish = async (values: ICreateMoneyReceipt) => {
+  const handleAllocationChange = (invoiceId: number, value: number | null) => {
+    const nextVal = Math.max(0, Math.round(Number(value || 0) * 100) / 100);
+    setAllocationMap((prev) => {
+      const updated = { ...prev };
+      if (nextVal <= 0) {
+        delete updated[invoiceId];
+      } else {
+        updated[invoiceId] = nextVal;
+      }
+      const nextSum =
+        Math.round(
+          Object.values(updated).reduce((s, v) => s + v, 0) * 100,
+        ) / 100;
+      form.setFieldValue('amount', nextSum > 0 ? nextSum : undefined);
+      return updated;
+    });
+  };
+
+  const handleAutoAllocateFifo = () => {
+    let remaining = Number(form.getFieldValue('amount') || 0);
+    if (remaining <= 0) {
+      remaining = totalCustomerDue;
+    }
+    const sorted = [...customerUnpaidInvoices].sort(
+      (a, b) => Number(a.id) - Number(b.id),
+    );
+    const nextMap: Record<number, number> = {};
+    let allocatedTotal = 0;
+
+    for (const inv of sorted) {
+      if (remaining <= 0) break;
+      const invDue = Number(inv.due_amount || 0);
+      if (invDue <= 0) continue;
+      const alloc = Math.min(remaining, invDue);
+      const rounded = Math.round(alloc * 100) / 100;
+      nextMap[Number(inv.id)] = rounded;
+      allocatedTotal = Math.round((allocatedTotal + rounded) * 100) / 100;
+      remaining = Math.round((remaining - rounded) * 100) / 100;
+    }
+
+    setAllocationMap(nextMap);
+    form.setFieldValue('amount', allocatedTotal > 0 ? allocatedTotal : undefined);
+  };
+
+  const allocationColumns: TableColumnsType<IOrderSelect> = [
+    {
+      title: 'Invoice #',
+      dataIndex: 'invoice_number',
+      key: 'invoice_number',
+      render: (val: string, rec) => (
+        <Text strong>{val || rec.order_number}</Text>
+      ),
+    },
+    {
+      title: 'Total',
+      dataIndex: 'grand_total_amount',
+      key: 'grand_total_amount',
+      align: 'right',
+      render: (val: number) => `৳${Number(val || 0).toLocaleString()}`,
+    },
+    {
+      title: 'Due Balance',
+      dataIndex: 'due_amount',
+      key: 'due_amount',
+      align: 'right',
+      render: (val: number) => (
+        <Text type='danger'>৳{Number(val || 0).toLocaleString()}</Text>
+      ),
+    },
+    {
+      title: 'Allocate Amount',
+      key: 'allocate',
+      width: 160,
+      render: (_, rec) => (
+        <InputNumber
+          size='small'
+          min={0}
+          max={Number(rec.due_amount || 0)}
+          precision={2}
+          style={{ width: '100%' }}
+          value={allocationMap[Number(rec.id)] ?? 0}
+          onChange={(val) => handleAllocationChange(Number(rec.id), val)}
+        />
+      ),
+    },
+  ];
+
+  const onFinish = async (values: ICreateMoneyReceiptFormValues) => {
+    const allocationsList = Object.entries(allocationMap)
+      .filter(([, amt]) => amt > 0)
+      .map(([invoiceId, amt]) => ({
+        invoice_id: Number(invoiceId),
+        amount: amt,
+      }));
+
     const rawPayload: Record<string, unknown> = {
       ...values,
-      order_id: Number(values.order_id),
-      invoice_id: Number(values.order_id),
-      branch_id: isBranch && selectedBranchId ? selectedBranchId : values.branch_id ? Number(values.branch_id) : undefined,
+      receipt_mode: receiptMode,
+      order_id:
+        receiptMode === 'INVOICE' && values.order_id
+          ? Number(values.order_id)
+          : undefined,
+      invoice_id:
+        receiptMode === 'INVOICE' && values.order_id
+          ? Number(values.order_id)
+          : undefined,
+      customer_id:
+        receiptMode !== 'INVOICE' && values.customer_id
+          ? Number(values.customer_id)
+          : undefined,
+      branch_id:
+        isBranch && selectedBranchId
+          ? selectedBranchId
+          : values.branch_id
+            ? Number(values.branch_id)
+            : undefined,
       account_id: Number(values.account_id),
       amount: Number(values.amount),
       charge_type: values.charge_type || 'FIXED',
@@ -106,14 +307,24 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
       payment_date: values.payment_date
         ? dayjs(values.payment_date).format('YYYY-MM-DD')
         : dayjs().format('YYYY-MM-DD'),
+      status:
+        values.payment_type === 'CHEQUE' && values.is_pending_clearance
+          ? 'PENDING_CLEARANCE'
+          : 'CLEARED',
+      cheque_date:
+        values.payment_type === 'CHEQUE' && values.cheque_date
+          ? dayjs(values.cheque_date).format('YYYY-MM-DD')
+          : undefined,
+      allocations:
+        receiptMode === 'MULTI_INVOICE' && allocationsList.length > 0
+          ? JSON.stringify(allocationsList)
+          : undefined,
     };
 
-    const formData = sanitizeFormData(rawPayload, { fileKeys: ['image'] });
+    delete rawPayload.is_pending_clearance;
 
-    const res = await createReceipt(formData);
-    if ('data' in res && res.data?.success) {
-      dispatch(closeModal());
-    }
+    const formData = sanitizeFormData(rawPayload, { fileKeys: ['image'] });
+    await createReceipt(formData);
   };
 
   return (
@@ -129,18 +340,43 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
           charge_type: 'FIXED',
           charge_rate: 0,
           payment_date: dayjs(),
+          is_pending_clearance: false,
         }}
       >
+        {!defaultOrderId && (
+          <div style={{ marginBottom: 16 }}>
+            <Segmented
+              block
+              options={MODE_OPTIONS}
+              value={receiptMode}
+              onChange={(val) => handleModeChange(val as MoneyReceiptMode)}
+            />
+          </div>
+        )}
+
         <Row gutter={[16, 0]}>
-          <SelectOrder
-            name='order_id'
-            label='Invoice'
-            required
-            unpaid_only
-            disabled={!!defaultOrderId}
-            onSelectOrder={handleOrderSelect}
-            lg={8}
-          />
+          {receiptMode === 'INVOICE' ? (
+            <SelectOrder
+              name='order_id'
+              label='Invoice'
+              required
+              unpaid_only
+              disabled={!!defaultOrderId}
+              onSelectOrder={handleOrderSelect}
+              lg={8}
+            />
+          ) : (
+            <SelectCustomer
+              name='customer_id'
+              label='Customer'
+              required
+              onChange={() => {
+                setAllocationMap({});
+                form.setFieldValue('amount', undefined);
+              }}
+              lg={8}
+            />
+          )}
 
           {!isBranch && (
             <SelectBranch
@@ -157,6 +393,7 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
             methodLabel='Payment Method'
             accountName='account_id'
             accountLabel='Deposit Account'
+            includeExtendedMethods
             required
             methodLg={8}
             accountLg={8}
@@ -167,13 +404,44 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
             label={
               dueAmount !== undefined
                 ? `Received Amount (Due: ৳${dueAmount.toLocaleString()})`
-                : 'Received Amount'
+                : receiptMode === 'MULTI_INVOICE' && selectedCustomerId
+                  ? `Received Amount (Total Due: ৳${totalCustomerDue.toLocaleString()})`
+                  : 'Received Amount'
             }
             required
             min={0.01}
-            max={dueAmount ? dueAmount : undefined}
+            max={dueAmount !== undefined ? dueAmount : undefined}
             precision={2}
             placeholder='0.00'
+            rules={[
+              {
+                validator: async (_, value) => {
+                  const num = Number(value);
+                  if (!Number.isFinite(num) || num <= 0) {
+                    return Promise.reject(
+                      new Error('Amount must be greater than zero'),
+                    );
+                  }
+                  if (dueAmount !== undefined && num > dueAmount) {
+                    return Promise.reject(
+                      new Error(`Amount cannot exceed due (৳${dueAmount})`),
+                    );
+                  }
+                  if (
+                    receiptMode === 'MULTI_INVOICE' &&
+                    totalAllocated > 0 &&
+                    Math.abs(num - totalAllocated) > 0.009
+                  ) {
+                    return Promise.reject(
+                      new Error(
+                        `Amount must match allocated total (৳${totalAllocated})`,
+                      ),
+                    );
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
             lg={8}
           />
 
@@ -201,8 +469,34 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
                 : 'Gateway / Charge Amount'
             }
             min={0}
+            max={chargeType === 'PERCENTAGE' ? 100 : undefined}
             precision={2}
             placeholder='0.00'
+            rules={[
+              {
+                validator: async (_, value) => {
+                  const rate = Number(value || 0);
+                  if (rate < 0) {
+                    return Promise.reject(
+                      new Error('Charge rate cannot be negative'),
+                    );
+                  }
+                  if (chargeType === 'PERCENTAGE' && rate > 100) {
+                    return Promise.reject(
+                      new Error('Percentage fee cannot exceed 100%'),
+                    );
+                  }
+                  if (enteredAmount > 0 && chargeAmount >= enteredAmount) {
+                    return Promise.reject(
+                      new Error(
+                        'Net deposited amount must be greater than zero after fee',
+                      ),
+                    );
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
             lg={8}
           />
 
@@ -210,6 +504,12 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
             name='reference'
             label='Transaction ID / Reference'
             placeholder='TrxID / Bank Slip Reference'
+            rules={[
+              {
+                max: 150,
+                message: 'Reference cannot exceed 150 characters',
+              },
+            ]}
             lg={8}
           />
 
@@ -221,6 +521,92 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
             span={24}
             lg={8}
           />
+
+          {selectedPaymentType === 'CHEQUE' && (
+            <>
+              <FormInputText
+                name='cheque_number'
+                label='Cheque Number'
+                placeholder='Enter cheque number'
+                required={Boolean(isPendingClearance)}
+                rules={[
+                  {
+                    max: 100,
+                    message: 'Cheque number cannot exceed 100 characters',
+                  },
+                ]}
+                lg={6}
+              />
+              <FormInputText
+                name='cheque_bank_name'
+                label='Cheque Bank Name'
+                placeholder='Issuing bank name'
+                rules={[
+                  {
+                    max: 150,
+                    message: 'Bank name cannot exceed 150 characters',
+                  },
+                ]}
+                lg={6}
+              />
+              <FormInputDate
+                name='cheque_date'
+                label='Cheque / PDC Date'
+                placeholder='Select cheque date'
+                lg={6}
+              />
+              <Col xs={24} lg={6}>
+                <Form.Item
+                  name='is_pending_clearance'
+                  label='Pending Clearance (PDC)'
+                  valuePropName='checked'
+                >
+                  <Switch
+                    checkedChildren='PENDING'
+                    unCheckedChildren='CLEARED'
+                  />
+                </Form.Item>
+              </Col>
+            </>
+          )}
+
+          {receiptMode === 'MULTI_INVOICE' && selectedCustomerId && (
+            <Col span={24} style={{ marginBottom: 12 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 8,
+                }}
+              >
+                <Text strong>
+                  Unpaid Invoices Allocation (Allocated: ৳
+                  {totalAllocated.toLocaleString()})
+                </Text>
+                <Space>
+                  <Button
+                    size='small'
+                    type='dashed'
+                    onClick={handleAutoAllocateFifo}
+                    disabled={!customerUnpaidInvoices.length}
+                  >
+                    Auto-Allocate (FIFO)
+                  </Button>
+                </Space>
+              </div>
+              <Table<IOrderSelect>
+                size='small'
+                bordered
+                loading={loadingCustomerInvoices}
+                rowKey='id'
+                pagination={false}
+                scroll={{ y: 200 }}
+                dataSource={customerUnpaidInvoices}
+                columns={allocationColumns}
+              />
+            </Col>
+          )}
 
           <FormInputTextArea
             name='notes'
@@ -257,7 +643,10 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
                     prefix='-৳'
                     valueStyle={{
                       fontSize: 16,
-                      color: chargeAmount > 0 ? token.colorError : token.colorTextSecondary,
+                      color:
+                        chargeAmount > 0
+                          ? token.colorError
+                          : token.colorTextSecondary,
                     }}
                   />
                 </Col>
@@ -266,7 +655,11 @@ const CreateMoneyReceipt = ({ defaultOrderId, defaultDueAmount }: Props) => {
                     title='Net Deposited'
                     value={netAmount}
                     prefix='৳'
-                    valueStyle={{ fontSize: 16, fontWeight: 700, color: token.colorSuccess }}
+                    valueStyle={{
+                      fontSize: 16,
+                      fontWeight: 700,
+                      color: token.colorSuccess,
+                    }}
                   />
                 </Col>
               </Row>

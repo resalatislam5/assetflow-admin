@@ -44,6 +44,7 @@ import EditButton from '../../../../common/Button/EditButton';
 import DeleteButton from '../../../../common/Button/DeleteButton';
 import UpdateInvoiceStatusModal from '../components/UpdateInvoiceStatusModal';
 import UpdatePaymentStatusModal from '../components/UpdatePaymentStatusModal';
+import CreateInvoiceReturnModal from '../../InvoiceReturn/components/CreateInvoiceReturnModal';
 import POSThermalReceiptModal from '../../POSTerminal/components/POSThermalReceiptModal';
 import type { IPOSCompletedOrder } from '../../POSTerminal/types/posTerminalTypes';
 import type {
@@ -55,6 +56,7 @@ import type {
 
 const InvoiceList = () => {
   const { can_create, can_update, can_delete } = useCheckPermission('INVOICE');
+  const { can_create: canCreateReturn } = useCheckPermission('INVOICE_RETURN');
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { query, setQuery } = useQueryParams<IOrderQuery>();
@@ -667,7 +669,7 @@ const InvoiceList = () => {
           {
             title: 'Action',
             key: 'action',
-            width: 220,
+            width: 250,
             align: 'center',
             render: (_, record: IOrder) => {
               const displayNum =
@@ -757,6 +759,31 @@ const InvoiceList = () => {
                     can_delete={can_delete}
                     onClick={() => handleDelete(record.id)}
                   />
+
+                  {canCreateReturn &&
+                    (record.status === 'COMPLETED' ||
+                      record.status === 'DELIVERED') && (
+                      <Tooltip title='Create Invoice Return'>
+                        <Button
+                          size='small'
+                          icon={<RollbackOutlined />}
+                          onClick={() =>
+                            dispatch(
+                              openModal({
+                                title: `Create Return — ${displayNum}`,
+                                content: (
+                                  <CreateInvoiceReturnModal
+                                    defaultInvoiceId={record.id}
+                                  />
+                                ),
+                                open: true,
+                                width: 1000,
+                              }),
+                            )
+                          }
+                        />
+                      </Tooltip>
+                    )}
                 </Space>
               );
             },
