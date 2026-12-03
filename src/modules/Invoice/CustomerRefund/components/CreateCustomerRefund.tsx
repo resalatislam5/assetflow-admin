@@ -11,8 +11,6 @@ import {
   theme,
 } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useAppDispatch } from '../../../../app/hooks/hooks';
-import { closeModal } from '../../../../app/features/modalSlice';
 import FromSubmit from '../../../../common/Button/FromSubmit';
 import {
   FormFileUpload,
@@ -29,13 +27,14 @@ import {
   SelectOrder,
 } from '../../../../common/SelectWithApi';
 import type { IOrderSelect } from '../../../../common/SelectWithApi';
+import { useGetCustomerSelectQuery } from '../../../../common/SelectWithApi/SelectEndpoints';
 import { sanitizeFormData } from '../../../../common/utils/sanitizeFormData';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
 import { useCreateCustomerRefundMutation } from '../api/customerRefundEndpoints';
 import type {
   CustomerRefundChargeType,
-  CustomerRefundPaymentType,
   CustomerRefundReason,
+  CustomerRefundStatus,
   ICreateCustomerRefund,
 } from '../types/customerRefundTypes';
 import dayjs from 'dayjs';
@@ -51,6 +50,12 @@ const REFUND_REASON_OPTIONS: { label: string; value: CustomerRefundReason }[] =
     { label: 'Other', value: 'OTHER' },
   ];
 
+const REFUND_STATUS_OPTIONS: { label: string; value: CustomerRefundStatus }[] =
+  [
+    { label: 'Completed (Post Immediately)', value: 'COMPLETED' },
+    { label: 'Pending Approval', value: 'PENDING' },
+  ];
+
 const CHARGE_TYPE_OPTIONS = [
   { label: 'Fixed', value: 'FIXED' },
   { label: 'Percentage (%)', value: 'PERCENTAGE' },
@@ -59,41 +64,48 @@ const CHARGE_TYPE_OPTIONS = [
 type Props = {
   defaultCustomerId?: number | string;
   defaultOrderId?: number | string;
+  defaultReturnId?: number | string;
   defaultAmount?: number;
 };
 
 const CreateCustomerRefund = ({
   defaultCustomerId,
   defaultOrderId,
+  defaultReturnId,
   defaultAmount,
 }: Props) => {
   const { token } = theme.useToken();
   const [form] = Form.useForm<ICreateCustomerRefund>();
-  const dispatch = useAppDispatch();
   const { isBranch, selectedBranchId } = useActiveLocation();
   const [createRefund, { isLoading }] = useCreateCustomerRefundMutation();
+  const { data: customerSelectRes } = useGetCustomerSelectQuery();
 
   const [selectedOrderInfo, setSelectedOrderInfo] = useState<IOrderSelect | undefined>();
 
   const selectedCustomerId = Form.useWatch('customer_id', form);
-  const selectedPaymentType = Form.useWatch('payment_type', form);
+  const selectedRefundReason = Form.useWatch('refund_reason', form);
   const amount = Number(Form.useWatch('amount', form) || 0);
   const chargeType = (Form.useWatch('charge_type', form) ||
     'FIXED') as CustomerRefundChargeType;
   const chargeRate = Number(Form.useWatch('charge_rate', form) || 0);
 
+  const selectedCustomerInfo = useMemo(() => {
+    if (!selectedCustomerId || !customerSelectRes?.data) return undefined;
+    return customerSelectRes.data.find(
+      (c) => String(c.id) === String(selectedCustomerId),
+    );
+  }, [selectedCustomerId, customerSelectRes]);
+
   const prevCustomerIdRef = useRef<number | string | undefined>(
     defaultCustomerId,
-  );
-  const prevPaymentTypeRef = useRef<CustomerRefundPaymentType | undefined>(
-    'MOBILE_BANKING',
   );
 
   useEffect(() => {
     if (
-      prevCustomerIdRef.current &&
+      prevCustomerIdRef.current !== undefined &&
       prevCustomerIdRef.current !== selectedCustomerId
     ) {
+      setSelectedOrderInfo(undefined);
       form.setFieldsValue({
         order_id: undefined,
         return_id: undefined,
@@ -101,16 +113,6 @@ const CreateCustomerRefund = ({
     }
     prevCustomerIdRef.current = selectedCustomerId;
   }, [selectedCustomerId, form]);
-
-  useEffect(() => {
-    if (
-      prevPaymentTypeRef.current &&
-      prevPaymentTypeRef.current !== selectedPaymentType
-    ) {
-      form.setFieldValue('account_id', undefined);
-    }
-    prevPaymentTypeRef.current = selectedPaymentType;
-  }, [selectedPaymentType, form]);
 
   const chargeAmount = useMemo(() => {
     if (chargeRate <= 0) return 0;
@@ -133,13 +135,7 @@ const CreateCustomerRefund = ({
     if (Number(order.return_refund_amount || 0) > 0) {
       form.setFieldValue('amount', Number(order.return_refund_amount));
     } else if (Number(order.paid_amount || 0) > 0) {
-      const paid = Number(order.paid_amount);
-      const shipping = Number(order.shipping_amount || 0);
-      if (order.delivery_charge_treatment === 'DEDUCT_DELIVERY') {
-        form.setFieldValue('amount', Math.max(0, paid - shipping));
-      } else {
-        form.setFieldValue('amount', paid);
-      }
+      form.setFieldValue('amount', Number(order.paid_amount));
     }
   };
 
@@ -159,16 +155,16 @@ const CreateCustomerRefund = ({
         ? dayjs(values.refund_date).format('YYYY-MM-DD')
         : dayjs().format('YYYY-MM-DD'),
       refund_reason: values.refund_reason || 'ORDER_CANCELLED',
-      status: 'COMPLETED',
+      status: values.status || 'COMPLETED',
     };
 
     const formData = sanitizeFormData(rawPayload, { fileKeys: ['image'] });
-
-    const res = await createRefund(formData);
-    if ('data' in res && res.data?.success) {
-      dispatch(closeModal());
-    }
+    await createRefund(formData);
   };
+
+  const maxReturnRefund = selectedOrderInfo?.return_id
+    ? Number(selectedOrderInfo.return_refund_amount || 0)
+    : 0;
 
   return (
     <Card size='small' className='modal-container'>
@@ -179,12 +175,14 @@ const CreateCustomerRefund = ({
         initialValues={{
           customer_id: defaultCustomerId,
           order_id: defaultOrderId,
+          return_id: defaultReturnId,
           amount: defaultAmount,
           payment_type: 'MOBILE_BANKING',
           charge_type: 'FIXED',
           charge_rate: 0,
           refund_date: dayjs(),
-          refund_reason: 'ORDER_CANCELLED',
+          refund_reason: defaultReturnId ? 'ORDER_RETURN' : 'ORDER_CANCELLED',
+          status: 'COMPLETED',
         }}
       >
         <Form.Item name='return_id' hidden>
@@ -202,10 +200,38 @@ const CreateCustomerRefund = ({
             name='order_id'
             label='Invoice (Optional)'
             customer_id={selectedCustomerId}
-            refundable_returns_only={true}
+            refundable_returns_only={selectedRefundReason === 'ORDER_RETURN'}
             onSelectOrder={handleOrderSelect}
+            onChange={(val) => {
+              if (!val) {
+                setSelectedOrderInfo(undefined);
+                form.setFieldValue('return_id', undefined);
+              }
+            }}
             lg={8}
           />
+
+          {selectedCustomerInfo && (
+            <Col span={24} style={{ marginBottom: 12 }}>
+              <Alert
+                type={
+                  Number(selectedCustomerInfo.current_balance || 0) < 0
+                    ? 'success'
+                    : Number(selectedCustomerInfo.current_balance || 0) > 0
+                      ? 'warning'
+                      : 'info'
+                }
+                showIcon
+                message={`Customer Balance: ${
+                  Number(selectedCustomerInfo.current_balance || 0) < 0
+                    ? `৳${Math.abs(Number(selectedCustomerInfo.current_balance)).toLocaleString('en-IN', { minimumFractionDigits: 2 })} Credit (Refundable)`
+                    : Number(selectedCustomerInfo.current_balance || 0) > 0
+                      ? `৳${Number(selectedCustomerInfo.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })} Receivable Due`
+                      : '৳0.00 Settled'
+                }`}
+              />
+            </Col>
+          )}
 
           {selectedOrderInfo && (
             <Col span={24} style={{ marginBottom: 12 }}>
@@ -218,29 +244,29 @@ const CreateCustomerRefund = ({
                     <Col xs={12} sm={6}>
                       <Text type='secondary'>Total:</Text>{' '}
                       <Text strong>
-                        BDT {Number(selectedOrderInfo.grand_total_amount || 0).toFixed(2)}
+                        ৳{Number(selectedOrderInfo.grand_total_amount || 0).toFixed(2)}
                       </Text>
                     </Col>
                     <Col xs={12} sm={6}>
                       <Text type='secondary'>Paid:</Text>{' '}
                       <Text strong>
-                        BDT {Number(selectedOrderInfo.paid_amount || 0).toFixed(2)}
+                        ৳{Number(selectedOrderInfo.paid_amount || 0).toFixed(2)}
                       </Text>
                     </Col>
                     <Col xs={12} sm={6}>
-                      <Text type='secondary'>Delivery Fee:</Text>{' '}
+                      <Text type='secondary'>Due:</Text>{' '}
                       <Text strong>
-                        BDT {Number(selectedOrderInfo.shipping_amount || 0).toFixed(2)}
+                        ৳{Number(selectedOrderInfo.due_amount || 0).toFixed(2)}
                       </Text>
                     </Col>
-                    <Col xs={12} sm={6}>
-                      <Text type='secondary'>Treatment:</Text>{' '}
-                      <Text strong>
-                        {selectedOrderInfo.delivery_charge_treatment === 'DEDUCT_DELIVERY'
-                          ? 'Deduct Delivery (Customer Bears)'
-                          : 'Refund Full (Company Bears)'}
-                      </Text>
-                    </Col>
+                    {maxReturnRefund > 0 && (
+                      <Col xs={12} sm={6}>
+                        <Text type='secondary'>Max Return Refund:</Text>{' '}
+                        <Text strong style={{ color: token.colorSuccess }}>
+                          ৳{maxReturnRefund.toFixed(2)}
+                        </Text>
+                      </Col>
+                    )}
                   </Row>
                 }
               />
@@ -253,6 +279,7 @@ const CreateCustomerRefund = ({
             methodLabel='Payment Method'
             accountName='account_id'
             accountLabel='Refund From (Account)'
+            includeExtendedMethods
             required
             methodLg={8}
             accountLg={8}
@@ -264,6 +291,15 @@ const CreateCustomerRefund = ({
             required
             options={REFUND_REASON_OPTIONS}
             placeholder='Select reason'
+            lg={8}
+          />
+
+          <FormInputSelect
+            name='status'
+            label='Refund Status'
+            required
+            options={REFUND_STATUS_OPTIONS}
+            placeholder='Select status'
             lg={8}
           />
 
@@ -279,9 +315,24 @@ const CreateCustomerRefund = ({
             name='amount'
             label='Refund Amount'
             required
-            min={1}
+            min={0.01}
             precision={2}
             placeholder='0.00'
+            rules={[
+              {
+                validator: async (_, val) => {
+                  const num = Number(val || 0);
+                  if (num <= 0) {
+                    throw new Error('Refund amount must be greater than 0');
+                  }
+                  if (maxReturnRefund > 0 && num > maxReturnRefund) {
+                    throw new Error(
+                      `Cannot exceed return refundable amount (৳${maxReturnRefund.toFixed(2)})`,
+                    );
+                  }
+                },
+              },
+            ]}
             lg={8}
           />
 
@@ -299,6 +350,7 @@ const CreateCustomerRefund = ({
               chargeType === 'PERCENTAGE' ? 'Charge Rate (%)' : 'Charge Amount'
             }
             min={0}
+            max={chargeType === 'PERCENTAGE' ? 100 : undefined}
             precision={2}
             placeholder='0.00'
             lg={8}
@@ -307,7 +359,7 @@ const CreateCustomerRefund = ({
           <FormInputText
             name='customer_account_details'
             label='Customer Account / Number'
-            required={selectedPaymentType !== 'CASH'}
+            rules={[{ max: 255, message: 'Maximum 255 characters allowed' }]}
             placeholder='e.g. 017XXXXXXXX (bKash) or Bank Info'
             lg={8}
           />
@@ -315,6 +367,7 @@ const CreateCustomerRefund = ({
           <FormInputText
             name='reference'
             label='Transaction ID / Reference'
+            rules={[{ max: 150, message: 'Maximum 150 characters allowed' }]}
             placeholder='TrxID / Bank Slip Reference'
             lg={8}
           />

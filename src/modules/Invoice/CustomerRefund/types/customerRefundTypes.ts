@@ -39,35 +39,30 @@ export interface ICustomerRefundListItem {
   refund_number: string;
   refund_date: string;
   customer_id: number;
-  customer_code?: string;
   customer_name?: string;
   customer_phone?: string;
   branch_id?: number;
   branch_name?: string;
-  order_id?: number;
   invoice_id?: number;
-  order_number?: string;
   invoice_number?: string;
   return_id?: number;
   return_number?: string;
   account_id: number;
   account_name: string;
-  account_type: string;
   payment_type: CustomerRefundPaymentType;
   amount: number;
   charge_amount: number;
   net_amount: number;
   refund_reason: CustomerRefundReason;
   status: CustomerRefundStatus;
-  reference?: string;
-  customer_account_details?: string;
-  notes?: string;
-  image?: string;
   created_by_name?: string;
-  created_at: string;
 }
 
 export interface ICustomerRefundDetail extends ICustomerRefundListItem {
+  customer_code?: string;
+  account_type: string;
+  reference?: string;
+  customer_account_details?: string;
   charge_type: CustomerRefundChargeType;
   charge_rate: number;
   order_grand_total?: number;
@@ -76,10 +71,15 @@ export interface ICustomerRefundDetail extends ICustomerRefundListItem {
   notes?: string;
   image?: string;
   created_by?: number | string;
+  created_at: string;
   updated_at?: string;
 }
 
-export type IViewCustomerRefund = ICustomerRefundDetail;
+export interface IUpdateCustomerRefundStatus {
+  id: number | string;
+  status: 'COMPLETED' | 'REJECTED';
+  notes?: string;
+}
 
 export type ICustomerRefundQuery = Partial<{
   limit: number;
@@ -95,6 +95,14 @@ export type ICustomerRefundQuery = Partial<{
   payment_type: CustomerRefundPaymentType | '';
   refund_reason: CustomerRefundReason | '';
   status: CustomerRefundStatus | '';
+  from_date: string;
+  to_date: string;
+}>;
+
+export type ICustomerRefundSummaryQuery = Partial<{
+  branch_id: number | string;
+  from_date: string;
+  to_date: string;
 }>;
 
 export interface ICustomerRefundSummary {
@@ -102,6 +110,10 @@ export interface ICustomerRefundSummary {
   totalNet: number;
   totalCharges: number;
   totalCount: number;
+  completedCount: number;
+  pendingCount: number;
+  rejectedCount: number;
+  pendingAmount: number;
   cashTotal: number;
   bankTotal: number;
   mobileBankingTotal: number;

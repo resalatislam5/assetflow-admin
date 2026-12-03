@@ -62,7 +62,7 @@ const NavbarLocationSelector = () => {
       );
     }
 
-    dispatch(api.util.invalidateTags(['STOCK', 'INVENTORY', 'PRODUCT', 'ORDER', 'PURCHASE', 'ACCOUNT', 'EXPENSE', 'CUSTOMER']));
+    dispatch(api.util.invalidateTags(['STOCK', 'INVENTORY', 'PRODUCT', 'ORDER', 'INVOICE', 'INVOICE_RETURN', 'ORDER_RETURN', 'PURCHASE', 'ACCOUNT', 'EXPENSE', 'CUSTOMER', 'MONEY_RECEIPT', 'CUSTOMER_REFUND']));
   };
 
   if (!isSuperAdminOrAll) {

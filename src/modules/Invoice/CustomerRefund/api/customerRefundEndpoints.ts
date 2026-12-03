@@ -7,6 +7,8 @@ import type {
   ICustomerRefundListItem,
   ICustomerRefundQuery,
   ICustomerRefundSummary,
+  ICustomerRefundSummaryQuery,
+  IUpdateCustomerRefundStatus,
 } from '../types/customerRefundTypes';
 
 const customerRefundEndpoints = api.injectEndpoints({
@@ -40,10 +42,11 @@ const customerRefundEndpoints = api.injectEndpoints({
     }),
     getCustomerRefundSummary: build.query<
       Response<ICustomerRefundSummary>,
-      void
+      ICustomerRefundSummaryQuery | void
     >({
-      query: () => ({
+      query: (query) => ({
         url: '/admin/customer-refunds/summary',
+        params: query || {},
       }),
       providesTags: () => [CREATE_TAG('CUSTOMER_REFUND')],
     }),
@@ -60,6 +63,30 @@ const customerRefundEndpoints = api.injectEndpoints({
         CREATE_TAG('CUSTOMER_REFUND'),
         CREATE_TAG('CUSTOMER_LEDGER'),
         CREATE_TAG('ORDER'),
+        CREATE_TAG('INVOICE'),
+        CREATE_TAG('INVOICE_RETURN'),
+        CREATE_TAG('ORDER_RETURN'),
+        CREATE_TAG('CUSTOMER'),
+        CREATE_TAG('ACCOUNT'),
+      ],
+    }),
+    updateCustomerRefundStatus: build.mutation<
+      Response<{ id: number; status: string }>,
+      IUpdateCustomerRefundStatus
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/admin/customer-refunds/${id}/status`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: () => [
+        CREATE_TAG('CUSTOMER_REFUND'),
+        CREATE_TAG('CUSTOMER_LEDGER'),
+        CREATE_TAG('ORDER'),
+        CREATE_TAG('INVOICE'),
+        CREATE_TAG('INVOICE_RETURN'),
+        CREATE_TAG('ORDER_RETURN'),
+        CREATE_TAG('CUSTOMER'),
         CREATE_TAG('ACCOUNT'),
       ],
     }),
@@ -72,6 +99,10 @@ const customerRefundEndpoints = api.injectEndpoints({
         CREATE_TAG('CUSTOMER_REFUND'),
         CREATE_TAG('CUSTOMER_LEDGER'),
         CREATE_TAG('ORDER'),
+        CREATE_TAG('INVOICE'),
+        CREATE_TAG('INVOICE_RETURN'),
+        CREATE_TAG('ORDER_RETURN'),
+        CREATE_TAG('CUSTOMER'),
         CREATE_TAG('ACCOUNT'),
       ],
     }),
@@ -83,6 +114,7 @@ export const {
   useGetSingleCustomerRefundQuery,
   useGetCustomerRefundSummaryQuery,
   useCreateCustomerRefundMutation,
+  useUpdateCustomerRefundStatusMutation,
   useDeleteCustomerRefundMutation,
 } = customerRefundEndpoints;
 
