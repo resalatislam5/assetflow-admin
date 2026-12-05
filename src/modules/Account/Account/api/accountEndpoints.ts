@@ -3,9 +3,12 @@ import { CREATE_TAG } from '../../../../app/utils/CreateTags';
 import type { Response } from '../../../../common/types/common.type';
 import type {
   IAccountList,
+  IAccountMiniLedgerResponse,
   IAccountQuery,
+  IAccountSingle,
   IAccountSummary,
   ICreateAccount,
+  IUpdateAccount,
 } from '../types/accountTypes';
 
 const AccountEndpoints = api.injectEndpoints({
@@ -25,9 +28,20 @@ const AccountEndpoints = api.injectEndpoints({
       providesTags: () => [CREATE_TAG('ACCOUNT')],
     }),
 
-    getSingleAccount: build.query<Response<IAccountList>, string | number>({
+    getSingleAccount: build.query<Response<IAccountSingle>, string | number>({
       query: (id) => ({
         url: `/admin/accounts/${id}`,
+      }),
+      providesTags: () => [CREATE_TAG('ACCOUNT')],
+    }),
+
+    getAccountMiniLedger: build.query<
+      Response<IAccountMiniLedgerResponse>,
+      { account_id: number | string }
+    >({
+      query: (params) => ({
+        url: '/admin/reports/account-ledger',
+        params,
       }),
       providesTags: () => [CREATE_TAG('ACCOUNT')],
     }),
@@ -43,7 +57,7 @@ const AccountEndpoints = api.injectEndpoints({
 
     updateAccount: build.mutation<
       Response<string>,
-      { body: ICreateAccount; id: string | number }
+      { body: IUpdateAccount; id: string | number }
     >({
       query: ({ body, id }) => ({
         url: `/admin/accounts/${id}`,
@@ -68,6 +82,7 @@ export const {
   useGetAccountListQuery,
   useGetAccountSummaryQuery,
   useGetSingleAccountQuery,
+  useGetAccountMiniLedgerQuery,
   useUpdateAccountMutation,
   useDeleteAccountMutation,
 } = AccountEndpoints;

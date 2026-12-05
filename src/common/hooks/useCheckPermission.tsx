@@ -53,7 +53,6 @@ export type permissionTags =
   | 'STOCK_REPORT'
   | 'STOCK_BATCH_REPORT'
   | 'DAMAGED_PRODUCT_REPORT'
-  | 'COUNTRY'
   | 'DEPARTMENT'
   | 'DESIGNATION'
   | 'EMPLOYEE'

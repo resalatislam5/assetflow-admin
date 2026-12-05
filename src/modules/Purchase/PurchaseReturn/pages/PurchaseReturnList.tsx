@@ -1,4 +1,5 @@
-import { Select, Space, Tag } from 'antd';
+import { DatePicker, Select, Space, Tag } from 'antd';
+import dayjs from 'dayjs';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import { openModal } from '../../../../app/features/modalSlice';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
@@ -95,6 +96,20 @@ const PurchaseReturnList = () => {
               { label: 'Pending', value: 'PENDING' },
               { label: 'Cancelled', value: 'CANCELLED' },
             ]}
+          />
+          <DatePicker.RangePicker
+            value={
+              query.from_date && query.to_date
+                ? [dayjs(String(query.from_date)), dayjs(String(query.to_date))]
+                : null
+            }
+            onChange={(dates) =>
+              setQuery({
+                from_date: dates?.[0] ? dates[0].format('YYYY-MM-DD') : undefined,
+                to_date: dates?.[1] ? dates[1].format('YYYY-MM-DD') : undefined,
+                page: 1,
+              })
+            }
           />
         </Space>
       }

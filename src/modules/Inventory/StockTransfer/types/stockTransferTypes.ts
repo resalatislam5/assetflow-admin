@@ -1,3 +1,5 @@
+import type { Response } from '../../../../common/types/common.type';
+
 export type StockTransferStatus =
   | 'DRAFT'
   | 'PENDING'
@@ -30,8 +32,8 @@ export interface IStockTransferItem extends IStockTransferItemPayload {
 export interface ICreateStockTransferPayload {
   from_branch_id?: number;
   to_branch_id?: number;
-  from_warehouse_id: number;
-  to_warehouse_id: number;
+  from_warehouse_id?: number;
+  to_warehouse_id?: number;
   status?: 'DRAFT' | 'PENDING' | 'SENT' | 'IN_TRANSIT';
   notes?: string;
   items: IStockTransferItemPayload[];
@@ -74,6 +76,16 @@ export interface IStockTransfer {
   items_count?: number;
   total_quantity_sent?: number;
   total_quantity_received?: number;
+}
+
+export interface IStockTransferSummary {
+  pending: number;
+  in_transit: number;
+  received: number;
+}
+
+export interface IStockTransferListResponse extends Response<IStockTransfer[]> {
+  summary?: IStockTransferSummary;
 }
 
 export interface IStockTransferQuery {

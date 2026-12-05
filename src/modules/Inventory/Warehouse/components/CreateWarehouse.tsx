@@ -1,27 +1,26 @@
 import { Card, Form } from 'antd';
-import { useAppDispatch } from '../../../../app/hooks/hooks';
-import { closeModal } from '../../../../app/features/modalSlice';
-import { sanitizeObjectValue } from '../../../../common/utils/sanitizeObjectValue';
 import { useCreateWarehouseMutation } from '../api/warehouseEndpoints';
 import type { ICreateWarehouse } from '../types/warehouseTypes';
 import WarehouseInputs from './WarehouseInputs';
 
 const CreateWarehouse = () => {
   const [form] = Form.useForm<ICreateWarehouse>();
-  const dispatch = useAppDispatch();
   const [createWarehouse, { isLoading }] = useCreateWarehouseMutation();
 
   const onFinish = async (values: ICreateWarehouse) => {
     const payload: ICreateWarehouse = {
-      ...values,
+      name: values.name.trim(),
+      code: values.code.trim().toUpperCase(),
       branch_id: values.branch_id ? Number(values.branch_id) : null,
+      type: values.type || 'OUTLET_STORE',
       allow_negative_stock: Boolean(values.allow_negative_stock),
+      phone: values.phone?.trim() || null,
+      email: values.email?.trim() || null,
+      address: values.address.trim(),
     };
-    const sanitized = sanitizeObjectValue(payload) as ICreateWarehouse;
-    const res = await createWarehouse(sanitized);
+    const res = await createWarehouse(payload);
     if ('data' in res && res.data?.success) {
       form.resetFields();
-      dispatch(closeModal());
     }
   };
 

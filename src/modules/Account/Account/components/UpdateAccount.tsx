@@ -1,11 +1,16 @@
-import { Card } from 'antd';
+import { Card, Spin } from 'antd';
 import { useForm } from 'antd/es/form/Form';
 import { useEffect } from 'react';
-import { useAppDispatch } from '../../../../app/hooks/hooks';
-import { closeModal } from '../../../../app/features/modalSlice';
 import { sanitizeObjectValue } from '../../../../common/utils/sanitizeObjectValue';
-import { useUpdateAccountMutation } from '../api/accountEndpoints';
-import type { IAccountList, ICreateAccount } from '../types/accountTypes';
+import {
+  useGetSingleAccountQuery,
+  useUpdateAccountMutation,
+} from '../api/accountEndpoints';
+import type {
+  IAccountList,
+  ICreateAccount,
+  IUpdateAccount,
+} from '../types/accountTypes';
 import AccountInputs from './AccountInputs';
 
 type Props = {
@@ -14,41 +19,48 @@ type Props = {
 
 const UpdateAccount = ({ record }: Props) => {
   const [form] = useForm<ICreateAccount>();
-  const dispatch = useAppDispatch();
+  const { data, isLoading: isFetchingSingle } = useGetSingleAccountQuery(
+    record.id,
+  );
   const [update, { isLoading }] = useUpdateAccountMutation();
+  const detail = data?.data || record;
 
   const onFinish = (values: ICreateAccount) => {
-    const body = sanitizeObjectValue(values);
+    const { opening_balance: _ignored, ...rest } = values;
+    const body = sanitizeObjectValue(rest) as IUpdateAccount;
     update({ body, id: record.id })
       .unwrap()
       .then(() => {
         form.resetFields();
-        dispatch(closeModal());
       });
   };
 
   useEffect(() => {
-    if (record) {
+    if (detail) {
       form.setFieldsValue({
-        name: record.name,
-        account_type: record.account_type,
-        bank_name: record.bank_name,
-        branch_name: record.branch_name,
-        account_number: record.account_number,
-        opening_balance: Number(record.opening_balance) || 0,
-        status: record.status,
+        head_id: detail.head_id,
+        branch_id: detail.branch_id ?? undefined,
+        is_global: Boolean(detail.is_global),
+        name: detail.name,
+        account_type: detail.account_type,
+        bank_name: detail.bank_name ?? undefined,
+        branch_name: detail.branch_name ?? undefined,
+        account_number: detail.account_number ?? undefined,
+        status: detail.status,
       });
     }
-  }, [form, record]);
+  }, [form, detail]);
 
   return (
     <Card size='small' className='modal-container'>
-      <AccountInputs
-        onFinish={onFinish}
-        form={form}
-        loading={isLoading}
-        editMode={true}
-      />
+      <Spin spinning={isFetchingSingle}>
+        <AccountInputs
+          onFinish={onFinish}
+          form={form}
+          loading={isLoading}
+          editMode={true}
+        />
+      </Spin>
     </Card>
   );
 };

@@ -6,19 +6,19 @@ import {
   FormInputTextArea,
 } from '../../../../common/Form/FormIInput';
 import FromSubmit from '../../../../common/Button/FromSubmit';
-import type { ICreateSupplier } from '../types/supplierTypes';
+import type { ICreateSupplier, IUpdateSupplier } from '../types/supplierTypes';
 
 type Props = {
-  onFinish: (values: ICreateSupplier) => void;
+  onFinish: (values: ICreateSupplier | IUpdateSupplier) => void;
   loading: boolean;
-  form: FormInstance<ICreateSupplier>;
+  form: FormInstance<ICreateSupplier> | FormInstance<IUpdateSupplier>;
   editMode?: boolean;
 };
 
 const SupplierInputs = ({ onFinish, loading, form, editMode }: Props) => {
   return (
-    <Form<ICreateSupplier>
-      form={form}
+    <Form
+      form={form as FormInstance<ICreateSupplier>}
       onFinish={onFinish}
       layout='vertical'
       initialValues={{ status: 'ACTIVE', opening_balance: 0 }}
@@ -51,15 +51,18 @@ const SupplierInputs = ({ onFinish, loading, form, editMode }: Props) => {
           name='email'
           label='Email Address'
           placeholder='e.g. supplier@example.com'
-          rules={[{ type: 'email', message: 'Please enter a valid email address' }]}
+          rules={[
+            { type: 'email', message: 'Please enter a valid email address' },
+            { max: 100, message: 'Email cannot exceed 100 characters' },
+          ]}
           md={12}
         />
         {!editMode && (
           <FormInputNumber
             name='opening_balance'
             label='Opening Balance (৳)'
-            placeholder='0.00'
-            min={0}
+            placeholder='0.00 (+ payable, - advance)'
+            precision={2}
             md={12}
           />
         )}

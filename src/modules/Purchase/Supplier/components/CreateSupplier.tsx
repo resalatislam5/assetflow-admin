@@ -15,7 +15,8 @@ const CreateSupplier = () => {
       .unwrap()
       .then(() => {
         form.resetFields();
-      });
+      })
+      .catch(() => {});
   };
 
   return (

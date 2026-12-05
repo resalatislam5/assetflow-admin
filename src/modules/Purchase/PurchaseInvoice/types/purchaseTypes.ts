@@ -12,7 +12,6 @@ export interface IPurchaseItemInput {
 }
 
 export interface ICreatePurchase {
-  purchase_number?: string;
   branch_id?: number | string;
   supplier_id: number | string;
   warehouse_id?: number | string;
@@ -20,10 +19,9 @@ export interface ICreatePurchase {
   discount_amount?: number;
   shipping_cost?: number;
   paid_amount?: number;
-  status?: 'PENDING' | 'ORDERED' | 'RECEIVED' | 'PARTIALLY_RECEIVED' | 'CANCELLED' | 'RETURNED';
-  payment_status?: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID';
+  status?: 'PENDING' | 'ORDERED' | 'RECEIVED' | 'CANCELLED';
   payment_account_id?: number | string;
-  payment_method?: 'CASH' | 'BANK' | 'MOBILE_BANKING' | 'CHEQUE' | 'OTHER';
+  payment_method?: 'CASH' | 'BANK' | 'MOBILE_BANKING';
   notes?: string;
   items: IPurchaseItemInput[];
 }
@@ -35,7 +33,7 @@ export interface IUpdatePurchase {
   purchase_date?: string;
   discount_amount?: number;
   shipping_cost?: number;
-  status?: 'PENDING' | 'ORDERED' | 'RECEIVED' | 'PARTIALLY_RECEIVED' | 'CANCELLED' | 'RETURNED';
+  status?: 'PENDING' | 'ORDERED' | 'RECEIVED' | 'CANCELLED';
   notes?: string;
   items: IPurchaseItemInput[];
 }
@@ -86,20 +84,18 @@ export interface IPurchaseList {
   warehouse_id?: number;
   warehouse_name?: string;
   purchase_date: string;
-  subtotal_amount: number;
-  discount_amount: number;
-  shipping_cost: number;
+  subtotal_amount?: number;
+  discount_amount?: number;
+  shipping_cost?: number;
   grand_total_amount?: number;
   grand_total: number;
   paid_amount: number;
   due_amount: number;
   status: 'PENDING' | 'ORDERED' | 'RECEIVED' | 'PARTIALLY_RECEIVED' | 'CANCELLED' | 'RETURNED';
   payment_status: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID';
-  payment_account_id?: number;
-  payment_account_name?: string;
   notes?: string;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
   items?: IPurchaseItem[];
 }
 

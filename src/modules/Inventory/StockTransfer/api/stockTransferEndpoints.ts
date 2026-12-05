@@ -5,12 +5,13 @@ import type {
   ICreateStockTransferPayload,
   IReceiveStockTransferPayload,
   IStockTransfer,
+  IStockTransferListResponse,
   IStockTransferQuery,
 } from '../types/stockTransferTypes';
 
 const stockTransferEndpoints = api.injectEndpoints({
   endpoints: (build) => ({
-    getStockTransfers: build.query<Response<IStockTransfer[]>, IStockTransferQuery>({
+    getStockTransfers: build.query<IStockTransferListResponse, IStockTransferQuery>({
       query: (query) => ({
         url: 'inventory/stock-transfers',
         params: query,
@@ -35,6 +36,7 @@ const stockTransferEndpoints = api.injectEndpoints({
         CREATE_TAG('STOCK_TRANSFER'),
         CREATE_TAG('STOCK'),
         CREATE_TAG('STOCK_REPORT'),
+        CREATE_TAG('WAREHOUSE'),
       ],
     }),
 
@@ -47,6 +49,7 @@ const stockTransferEndpoints = api.injectEndpoints({
         CREATE_TAG('STOCK_TRANSFER'),
         CREATE_TAG('STOCK'),
         CREATE_TAG('STOCK_REPORT'),
+        CREATE_TAG('WAREHOUSE'),
       ],
     }),
 
@@ -63,6 +66,7 @@ const stockTransferEndpoints = api.injectEndpoints({
         CREATE_TAG('STOCK_TRANSFER'),
         CREATE_TAG('STOCK'),
         CREATE_TAG('STOCK_REPORT'),
+        CREATE_TAG('WAREHOUSE'),
       ],
     }),
 
@@ -75,6 +79,7 @@ const stockTransferEndpoints = api.injectEndpoints({
         CREATE_TAG('STOCK_TRANSFER'),
         CREATE_TAG('STOCK'),
         CREATE_TAG('STOCK_REPORT'),
+        CREATE_TAG('WAREHOUSE'),
       ],
     }),
   }),

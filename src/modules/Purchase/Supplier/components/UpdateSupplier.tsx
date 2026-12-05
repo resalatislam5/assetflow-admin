@@ -4,16 +4,15 @@ import {
   useGetSingleSupplierQuery,
   useUpdateSupplierMutation,
 } from '../api/supplierEndpoints';
-import { sanitizeObjectValue } from '../../../../common/utils/sanitizeObjectValue';
 import SupplierInputs from './SupplierInputs';
-import type { ICreateSupplier } from '../types/supplierTypes';
+import type { IUpdateSupplier } from '../types/supplierTypes';
 
 type Props = {
   id: string | number;
 };
 
 const UpdateSupplier = ({ id }: Props) => {
-  const [form] = Form.useForm<ICreateSupplier>();
+  const [form] = Form.useForm<IUpdateSupplier>();
   const { data, isLoading: isFetching } = useGetSingleSupplierQuery(id);
   const [updateSupplier, { isLoading }] = useUpdateSupplierMutation();
 
@@ -30,10 +29,17 @@ const UpdateSupplier = ({ id }: Props) => {
     }
   }, [data, form]);
 
-  const onFinish = (values: ICreateSupplier) => {
-    const sanitized = sanitizeObjectValue(values) as ICreateSupplier;
+  const onFinish = (values: IUpdateSupplier) => {
+    const payload: IUpdateSupplier = {
+      name: values.name,
+      company_name: values.company_name ?? '',
+      phone: values.phone,
+      email: values.email ?? '',
+      address: values.address ?? '',
+      status: values.status,
+    };
 
-    updateSupplier({ body: sanitized, id });
+    updateSupplier({ body: payload, id });
   };
 
   if (isFetching) {

@@ -30,13 +30,20 @@ export interface ISupplierPaymentList {
   payment_method: 'CASH' | 'BANK' | 'MOBILE_BANKING' | 'CHEQUE' | 'OTHER';
   payment_date: string;
   reference?: string;
+}
+
+export interface IViewSupplierPayment extends ISupplierPaymentList {
   notes?: string;
   image?: string;
+  created_by_name?: string;
   created_at: string;
   updated_at?: string;
 }
 
-export interface IViewSupplierPayment extends ISupplierPaymentList {}
+export interface ISupplierPaymentSummary {
+  total_amount: number;
+  total_count: number;
+}
 
 export type ISupplierPaymentQuery = Partial<{
   limit: number;
@@ -47,4 +54,6 @@ export type ISupplierPaymentQuery = Partial<{
   supplier_id: number | string;
   account_id: number | string;
   payment_method: 'CASH' | 'BANK' | 'MOBILE_BANKING' | 'CHEQUE' | 'OTHER';
+  from_date: string;
+  to_date: string;
 }>;

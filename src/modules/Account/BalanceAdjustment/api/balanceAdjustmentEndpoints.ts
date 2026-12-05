@@ -40,7 +40,7 @@ const balanceAdjustmentEndpoints = api.injectEndpoints({
       providesTags: () => [CREATE_TAG('BALANCE_ADJUSTMENT')],
     }),
     createBalanceAdjustment: build.mutation<
-      Response<{ id: number }>,
+      Response<{ id: number; adjustment_number: string }>,
       ICreateBalanceAdjustment
     >({
       query: (body) => ({
@@ -51,33 +51,10 @@ const balanceAdjustmentEndpoints = api.injectEndpoints({
       invalidatesTags: () => [
         CREATE_TAG('BALANCE_ADJUSTMENT'),
         CREATE_TAG('ACCOUNT'),
-      ],
-    }),
-    updateBalanceAdjustment: build.mutation<
-      Response<{ id: number }>,
-      { body: Partial<ICreateBalanceAdjustment>; id: number | string }
-    >({
-      query: ({ body, id }) => ({
-        url: `/admin/balance-adjustments/${id}`,
-        method: 'PATCH',
-        body,
-      }),
-      invalidatesTags: () => [
-        CREATE_TAG('BALANCE_ADJUSTMENT'),
-        CREATE_TAG('ACCOUNT'),
-      ],
-    }),
-    deleteBalanceAdjustment: build.mutation<
-      Response<{ id: number }>,
-      number | string
-    >({
-      query: (id) => ({
-        url: `/admin/balance-adjustments/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: () => [
-        CREATE_TAG('BALANCE_ADJUSTMENT'),
-        CREATE_TAG('ACCOUNT'),
+        CREATE_TAG('GENERAL_JOURNAL'),
+        CREATE_TAG('GENERAL_LEDGER'),
+        CREATE_TAG('TRIAL_BALANCE'),
+        CREATE_TAG('BALANCE_SHEET'),
       ],
     }),
   }),
@@ -87,7 +64,5 @@ export const {
   useCreateBalanceAdjustmentMutation,
   useGetBalanceAdjustmentListQuery,
   useGetBalanceAdjustmentSummaryQuery,
-  useUpdateBalanceAdjustmentMutation,
-  useDeleteBalanceAdjustmentMutation,
   useGetSingleBalanceAdjustmentQuery,
 } = balanceAdjustmentEndpoints;

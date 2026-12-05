@@ -98,6 +98,8 @@ export type IWarehouseSelect = {
   id: string | number;
   name: string;
   code: string;
+  branch_id?: number | string | null;
+  type?: 'CENTRAL_WAREHOUSE' | 'OUTLET_STORE' | 'VIRTUAL';
 };
 
 export type IBranchSelect = {
@@ -135,9 +137,11 @@ export type IAccountSelect = {
   code?: string;
   name: string;
   account_category?: string;
+  branch_id?: number | null;
+  branch_display_name?: string;
+  is_global?: boolean;
   account_type: string;
-  account_number?: string;
-  is_group?: boolean;
+  account_number?: string | null;
   current_balance?: string | number;
 };
 
@@ -154,6 +158,7 @@ export type IAccountHeadTreeNode = {
   is_account?: boolean;
   account_id?: number;
   is_system?: boolean;
+  status?: string;
   children?: IAccountHeadTreeNode[];
 };
 

@@ -3,11 +3,17 @@ import { CREATE_TAG } from '../../../../app/utils/CreateTags';
 import type { Response } from '../../../../common/types/common.type';
 import type {
   IAdjustStockPayload,
+  IBulkStocktakePayload,
+  IBulkStocktakeResult,
+  ICreateOpeningStockPayload,
   IInventorySummary,
   ISetSafetyStockPayload,
   IStock,
+  IStockBatch,
+  IStockBatchQuery,
   IStockLog,
   IStockQuery,
+  IStockSerial,
 } from '../types/stockTypes';
 
 const stockEndpoints = api.injectEndpoints({
@@ -30,6 +36,25 @@ const stockEndpoints = api.injectEndpoints({
     getStockLogs: build.query<Response<IStockLog[]>, string | number>({
       query: (id) => ({
         url: `admin/stocks/${id}/logs`,
+      }),
+      providesTags: () => [CREATE_TAG('STOCK')],
+    }),
+
+    getStockSerials: build.query<
+      Response<IStockSerial[]>,
+      { id: string | number; status?: string }
+    >({
+      query: ({ id, status }) => ({
+        url: `admin/stocks/${id}/serials`,
+        params: status ? { status } : undefined,
+      }),
+      providesTags: () => [CREATE_TAG('STOCK')],
+    }),
+
+    getStockBatches: build.query<Response<IStockBatch[]>, IStockBatchQuery>({
+      query: (query) => ({
+        url: 'admin/stocks/batches',
+        params: query,
       }),
       providesTags: () => [CREATE_TAG('STOCK')],
     }),
@@ -72,6 +97,39 @@ const stockEndpoints = api.injectEndpoints({
         CREATE_TAG('WAREHOUSE'),
       ],
     }),
+
+    createOpeningStock: build.mutation<
+      Response<Array<{ id: number; batch_number: string; product_id: number; quantity: number }>>,
+      ICreateOpeningStockPayload
+    >({
+      query: (body) => ({
+        url: 'admin/stocks/opening-stock',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: () => [
+        CREATE_TAG('STOCK'),
+        CREATE_TAG('STOCK_REPORT'),
+        CREATE_TAG('WAREHOUSE'),
+        CREATE_TAG('PRODUCT'),
+      ],
+    }),
+
+    bulkStocktake: build.mutation<
+      Response<IBulkStocktakeResult>,
+      IBulkStocktakePayload
+    >({
+      query: (body) => ({
+        url: 'admin/stocks/stocktake',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: () => [
+        CREATE_TAG('STOCK'),
+        CREATE_TAG('STOCK_REPORT'),
+        CREATE_TAG('WAREHOUSE'),
+      ],
+    }),
   }),
 });
 
@@ -79,7 +137,11 @@ export const {
   useGetStockListQuery,
   useGetSingleStockQuery,
   useGetStockLogsQuery,
+  useGetStockSerialsQuery,
+  useGetStockBatchesQuery,
   useGetInventorySummaryQuery,
   useAdjustStockMutation,
   useSetSafetyStockMutation,
+  useCreateOpeningStockMutation,
+  useBulkStocktakeMutation,
 } = stockEndpoints;

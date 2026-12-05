@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react';
 import type { permissionTags } from '../common/hooks/useCheckPermission';
 import AccountList from '../modules/Account/Account/pages/AccountList';
+import AccountHeadList from '../modules/Account/AccountHead/pages/AccountHeadList';
 import BalanceStatus from '../modules/Report/OnlyGetReport/pages/BalanceStatus';
 import ViewBalanceTransfer from '../modules/Account/BalanceTransfer/components/ViewBalanceTransfer';
 import BalanceTransferList from '../modules/Account/BalanceTransfer/pages/BalanceTransferList';
 import BalanceAdjustmentList from '../modules/Account/BalanceAdjustment/pages/BalanceAdjustmentList';
+import ViewBalanceAdjustment from '../modules/Account/BalanceAdjustment/components/ViewBalanceAdjustment';
 import RoleList from '../modules/Administration/Role/pages/RoleList';
 import UserList from '../modules/Administration/User/pages/UserList';
 import BranchList from '../modules/Inventory/Branch/pages/BranchList';
 import AppConfigList from '../modules/AppConfig/pages/AppConfigList';
 import DepartmentList from '../modules/Configuration/Department/pages/DepartmentList';
 import DesignationList from '../modules/Configuration/Designation/pages/DesignationList';
-import CountryList from '../modules/Configuration/Country/pages/CountryList';
 import CourseList from '../modules/Configuration/Course/pages/CourseList';
 import PackageList from '../modules/Configuration/Package/pages/PackageList';
 import Dashboard_V2 from '../modules/Dashboard/pages/Dashboard_V2';
@@ -28,6 +29,7 @@ import InvoiceReport from '../modules/Report/InvoiceReport/pages/InvoiceReport';
 import DamagedProductReport from '../modules/Report/DamagedProductReport/pages/DamagedProductReport';
 import StockBatchReport from '../modules/Report/StockBatchReport/pages/StockBatchReport';
 import ExpenseList from '../modules/Expense/pages/ExpenseList';
+import ViewExpenseModal from '../modules/Expense/components/ViewExpenseModal';
 import AttendanceReport from '../modules/Report/OnlyGetReport/pages/AttendanceReport';
 import AttendanceSummaryReport from '../modules/Report/OnlyGetReport/pages/AttendanceSummaryReport';
 import PayrollReportList from '../modules/Report/PayrollReport/pages/PayrollReportList';
@@ -132,8 +134,20 @@ export const AppRoutes: IAppRoutes[] = [
     isGuarded: true,
   },
   {
+    path: '/account/account-head',
+    element: <AccountHeadList />,
+    name: 'ACCOUNT_HEAD',
+    isGuarded: true,
+  },
+  {
     path: '/account/balance-adjustment',
     element: <BalanceAdjustmentList />,
+    name: 'BALANCE_ADJUSTMENT',
+    isGuarded: true,
+  },
+  {
+    path: '/account/balance-adjustment/:id',
+    element: <ViewBalanceAdjustment />,
     name: 'BALANCE_ADJUSTMENT',
     isGuarded: true,
   },
@@ -162,6 +176,12 @@ export const AppRoutes: IAppRoutes[] = [
     isGuarded: true,
   },
   {
+    path: '/expenses/:id',
+    element: <ViewExpenseModal />,
+    name: 'EXPENSE',
+    isGuarded: true,
+  },
+  {
     path: '/administration/roles',
     element: <RoleList />,
     name: 'ROLE',
@@ -171,18 +191,6 @@ export const AppRoutes: IAppRoutes[] = [
     path: '/administration/user',
     element: <UserList />,
     name: 'USER',
-    isGuarded: true,
-  },
-  {
-    path: '/administration/branches',
-    element: <BranchList />,
-    name: 'BRANCH',
-    isGuarded: true,
-  },
-  {
-    path: '/configuration/country',
-    element: <CountryList />,
-    name: 'COUNTRY',
     isGuarded: true,
   },
   {
@@ -446,31 +454,31 @@ export const AppRoutes: IAppRoutes[] = [
   {
     path: '/inventory/stock-adjust',
     element: <StockAdjustList />,
-    name: 'INVENTORY',
+    name: 'STOCK_ADJUSTMENT',
     isGuarded: true,
   },
   {
     path: '/inventory/stock-adjustments',
     element: <StockAdjustList />,
-    name: 'INVENTORY',
+    name: 'STOCK_ADJUSTMENT',
     isGuarded: true,
   },
   {
     path: '/inventory/stock-transfers',
     element: <StockTransferList />,
-    name: 'INVENTORY',
+    name: 'STOCK_TRANSFER',
     isGuarded: true,
   },
   {
     path: '/inventory/warehouses',
     element: <WarehouseList />,
-    name: 'INVENTORY',
+    name: 'WAREHOUSE',
     isGuarded: true,
   },
   {
     path: '/inventory/branches',
     element: <BranchList />,
-    name: 'INVENTORY',
+    name: 'BRANCH',
     isGuarded: true,
   },
   {

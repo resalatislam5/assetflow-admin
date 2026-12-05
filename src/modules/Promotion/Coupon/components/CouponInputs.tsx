@@ -8,7 +8,7 @@ import {
   FormInputText,
 } from '../../../../common/Form/FormIInput';
 import { useGetBranchListQuery } from '../../../Inventory/Branch/api/branchEndpoints';
-import { useGetWarehouseSelectQuery } from '../../../Inventory/Warehouse/api/warehouseEndpoints';
+import { useGetWarehouseSelectQuery } from '../../../../common/SelectWithApi';
 import type { ICreateCoupon } from '../types/couponTypes';
 
 type Props = {

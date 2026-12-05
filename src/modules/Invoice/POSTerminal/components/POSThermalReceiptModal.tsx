@@ -1,5 +1,8 @@
 import { PrinterOutlined } from '@ant-design/icons';
 import { Button, Divider, Modal, Typography } from 'antd';
+import { useCallback, useEffect, useRef } from 'react';
+import { imageUrl } from '../../../../common/utils/quarry';
+import { useGetAppConfigListQuery } from '../../../AppConfig/api/appConfigEndpoints';
 import type { IPOSCompletedOrder } from '../types/posTerminalTypes';
 
 interface Props {
@@ -9,16 +12,34 @@ interface Props {
 }
 
 const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
-  if (!order) return null;
+  const { data: appConfigRes } = useGetAppConfigListQuery();
+  const appConfig = appConfigRes?.data;
+  const autoPrintedOrderIdRef = useRef<number | null>(null);
 
-  const handlePrint = () => {
+  const companyName = appConfig?.company_name || 'AssetFlow Ltd.';
+  const currencySymbol = appConfig?.currency_symbol || '৳';
+  const paperSize = appConfig?.receipt_paper_size || '80MM';
+  const showLogo = appConfig?.show_logo_on_receipt !== false && Boolean(appConfig?.logo);
+  const footerText = appConfig?.invoice_footer_text || 'Thank you for shopping with us!';
+
+  const pageSizeCss =
+    paperSize === '58MM' ? '58mm auto' : paperSize === 'A4' ? 'A4' : '80mm auto';
+  const bodyWidthCss =
+    paperSize === '58MM' ? '50mm' : paperSize === 'A4' ? '190mm' : '72mm';
+
+  const handlePrint = useCallback(() => {
+    if (!order) return;
     const receiptEl = document.getElementById('thermal-receipt');
     if (!receiptEl) {
       window.print();
       return;
     }
 
-    const printWindow = window.open('', '_blank', 'width=380,height=650');
+    const printWindow = window.open(
+      '',
+      '_blank',
+      paperSize === 'A4' ? 'width=850,height=950' : 'width=380,height=650',
+    );
     if (!printWindow) {
       window.print();
       return;
@@ -30,14 +51,14 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
         <head>
           <title>Receipt ${order.invoice_number || order.order_number || ''}</title>
           <style>
-            @page { size: 80mm auto; margin: 4mm; }
+            @page { size: ${pageSizeCss}; margin: 4mm; }
             body {
               font-family: monospace;
               font-size: 12px;
               color: #000;
               margin: 0;
               padding: 4px;
-              width: 72mm;
+              width: ${bodyWidthCss};
             }
             table { width: 100%; border-collapse: collapse; font-size: 11px; }
             th, td { padding: 3px 0; }
@@ -51,7 +72,24 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
     printWindow.focus();
     printWindow.print();
     printWindow.close();
-  };
+  }, [bodyWidthCss, order, pageSizeCss, paperSize]);
+
+  useEffect(() => {
+    if (
+      open &&
+      order &&
+      appConfig?.auto_print_receipt &&
+      autoPrintedOrderIdRef.current !== order.id
+    ) {
+      autoPrintedOrderIdRef.current = order.id;
+      const timer = setTimeout(() => {
+        handlePrint();
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [appConfig?.auto_print_receipt, handlePrint, open, order]);
+
+  if (!order) return null;
 
   return (
     <Modal
@@ -85,12 +123,27 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: 8 }}>
+          {showLogo && appConfig?.logo && (
+            <img
+              src={`${imageUrl}${appConfig.logo}`}
+              alt={companyName}
+              style={{ maxHeight: 42, maxWidth: 160, objectFit: 'contain', marginBottom: 4 }}
+            />
+          )}
           <Typography.Title level={4} style={{ margin: 0 }}>
-            AssetFlow Ltd.
+            {companyName}
           </Typography.Title>
-          <div style={{ fontSize: 11, color: '#555' }}>
-            Retail & Wholesale Point of Sale
-          </div>
+          {appConfig?.address && (
+            <div style={{ fontSize: 10, color: '#555' }}>{appConfig.address}</div>
+          )}
+          {appConfig?.phone && (
+            <div style={{ fontSize: 10, color: '#555' }}>Tel: {appConfig.phone}</div>
+          )}
+          {appConfig?.tax_registration_no && (
+            <div style={{ fontSize: 10, color: '#555' }}>
+              Tax ID: {appConfig.tax_registration_no}
+            </div>
+          )}
           {order.branch_name && (
             <div style={{ fontSize: 11, fontWeight: 'bold' }}>
               Branch: {order.branch_name}
@@ -162,10 +215,10 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
                     {Number(item.quantity)} {item.unit_name || ''}
                   </td>
                   <td style={{ textAlign: 'right', paddingTop: 4, paddingBottom: 4 }}>
-                    ৳{Number(item.unit_price).toFixed(2)}
+                    {currencySymbol}{Number(item.unit_price).toFixed(2)}
                   </td>
                   <td style={{ textAlign: 'right', paddingTop: 4, paddingBottom: 4, fontWeight: 'bold' }}>
-                    ৳{Number(item.total_amount).toFixed(2)}
+                    {currencySymbol}{Number(item.total_amount).toFixed(2)}
                   </td>
                 </tr>
               );
@@ -177,20 +230,20 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
 
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
           <span>Subtotal:</span>
-          <span>৳{Number(order.subtotal_amount || 0).toFixed(2)}</span>
+          <span>{currencySymbol}{Number(order.subtotal_amount || 0).toFixed(2)}</span>
         </div>
         {Number(order.campaign_discount_amount || 0) > 0 && (
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#cf1322' }}>
             <span>
               Campaign Discount{order.promotion_name ? ` (${order.promotion_name})` : ''}:
             </span>
-            <span>-৳{Number(order.campaign_discount_amount).toFixed(2)}</span>
+            <span>-{currencySymbol}{Number(order.campaign_discount_amount).toFixed(2)}</span>
           </div>
         )}
         {Number(order.coupon_discount_amount || 0) > 0 && (
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#cf1322' }}>
             <span>Coupon Discount{order.coupon_code ? ` (${order.coupon_code})` : ''}:</span>
-            <span>-৳{Number(order.coupon_discount_amount).toFixed(2)}</span>
+            <span>-{currencySymbol}{Number(order.coupon_discount_amount).toFixed(2)}</span>
           </div>
         )}
         {Number(order.discount_amount || 0) >
@@ -199,7 +252,7 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#cf1322' }}>
             <span>Other Discount:</span>
             <span>
-              -৳
+              -{currencySymbol}
               {(
                 Number(order.discount_amount || 0) -
                 Number(order.campaign_discount_amount || 0) -
@@ -211,7 +264,7 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
         {Number(order.tax_amount || 0) > 0 && (
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
             <span>VAT / Tax:</span>
-            <span>+৳{Number(order.tax_amount).toFixed(2)}</span>
+            <span>+{currencySymbol}{Number(order.tax_amount).toFixed(2)}</span>
           </div>
         )}
 
@@ -219,32 +272,32 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
 
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 'bold' }}>
           <span>Grand Total:</span>
-          <span>৳{Number(order.grand_total_amount || 0).toFixed(2)}</span>
+          <span>{currencySymbol}{Number(order.grand_total_amount || 0).toFixed(2)}</span>
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginTop: 4 }}>
           <span>Tendered:</span>
-          <span>৳{Number(order.tendered_amount || order.paid_amount || 0).toFixed(2)}</span>
+          <span>{currencySymbol}{Number(order.tendered_amount || order.paid_amount || 0).toFixed(2)}</span>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
           <span>Paid:</span>
-          <span>৳{Number(order.paid_amount || 0).toFixed(2)}</span>
+          <span>{currencySymbol}{Number(order.paid_amount || 0).toFixed(2)}</span>
         </div>
         {Number(order.due_amount || 0) > 0 && (
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 'bold', color: '#cf1322' }}>
             <span>Due:</span>
-            <span>৳{Number(order.due_amount).toFixed(2)}</span>
+            <span>{currencySymbol}{Number(order.due_amount).toFixed(2)}</span>
           </div>
         )}
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 'bold', color: '#389e0d' }}>
           <span>Change Returned:</span>
-          <span>৳{Number(order.change_amount || 0).toFixed(2)}</span>
+          <span>{currencySymbol}{Number(order.change_amount || 0).toFixed(2)}</span>
         </div>
 
         <Divider style={{ margin: '8px 0', borderColor: '#bbb' }} />
 
         <div style={{ textAlign: 'center', fontSize: 10, color: '#666', marginTop: 8 }}>
-          Thank you for shopping with us!
+          {footerText}
           <div>Please keep this receipt for warranty and returns.</div>
         </div>
       </div>

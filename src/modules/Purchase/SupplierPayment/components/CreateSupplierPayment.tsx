@@ -35,7 +35,7 @@ const CreateSupplierPayment = ({ supplierId, purchaseId, amount }: Props) => {
             : undefined,
       amount: Number(values.amount),
       payment_date: values.payment_date
-        ? dayjs(values.payment_date).toISOString()
+        ? dayjs(values.payment_date).format('YYYY-MM-DD')
         : undefined,
     };
 
@@ -45,7 +45,8 @@ const CreateSupplierPayment = ({ supplierId, purchaseId, amount }: Props) => {
       .unwrap()
       .then(() => {
         form.resetFields();
-      });
+      })
+      .catch(() => {});
   };
 
   return (

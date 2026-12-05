@@ -23,6 +23,7 @@ import ViewSupplier from '../components/ViewSupplier';
 
 const SupplierList = () => {
   const { can_create, can_delete, can_update } = useCheckPermission('SUPPLIER');
+  const { can_read: canReadLedger } = useCheckPermission('SUPPLIER_LEDGER_REPORT');
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { query, setQuery } = useQueryParams();
@@ -55,6 +56,18 @@ const SupplierList = () => {
             options={[
               { label: 'Active', value: 'ACTIVE' },
               { label: 'Inactive', value: 'INACTIVE' },
+            ]}
+          />
+          <Select
+            placeholder='Balance'
+            allowClear
+            value={query.balance_status}
+            onChange={(val) => setQuery({ balance_status: val, page: 1 })}
+            style={{ width: 140 }}
+            options={[
+              { label: 'Has Due', value: 'HAS_DUE' },
+              { label: 'Advance', value: 'ADVANCE' },
+              { label: 'Settled', value: 'SETTLED' },
             ]}
           />
         </Space>
@@ -146,17 +159,19 @@ const SupplierList = () => {
             align: 'center',
             render: (_text, record) => (
               <Space size='small'>
-                <Tooltip title='View Supplier Ledger'>
-                  <Button
-                    size='small'
-                    icon={<BookOutlined />}
-                    onClick={() =>
-                      navigate(
-                        `/report/supplier-ledger?supplier_id=${record.id}`,
-                      )
-                    }
-                  />
-                </Tooltip>
+                {canReadLedger && (
+                  <Tooltip title='View Supplier Ledger'>
+                    <Button
+                      size='small'
+                      icon={<BookOutlined />}
+                      onClick={() =>
+                        navigate(
+                          `/report/supplier-ledger?supplier_id=${record.id}`,
+                        )
+                      }
+                    />
+                  </Tooltip>
+                )}
                 <ViewButton
                   onClick={() =>
                     dispatch(

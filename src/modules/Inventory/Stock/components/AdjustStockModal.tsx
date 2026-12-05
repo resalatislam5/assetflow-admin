@@ -1,12 +1,11 @@
 import { Alert, Card, Form, Row } from 'antd';
 import { useForm } from 'antd/es/form/Form';
 import { useEffect, useState } from 'react';
-import { useAppDispatch } from '../../../../app/hooks/hooks';
-import { closeModal } from '../../../../app/features/modalSlice';
 import FromSubmit from '../../../../common/Button/FromSubmit';
 import {
   FormInputNumber,
   FormInputSelect,
+  FormInputText,
   FormInputTextArea,
 } from '../../../../common/Form/FormIInput';
 import { sanitizeObjectValue } from '../../../../common/utils/sanitizeObjectValue';
@@ -27,7 +26,6 @@ type Props = {
 
 const AdjustStockModal = ({ record }: Props) => {
   const [form] = useForm<IAdjustStockPayload>();
-  const dispatch = useAppDispatch();
   const { isBranch, selectedBranchId, isWarehouse, selectedWarehouseId } = useActiveLocation();
   const [adjustStock, { isLoading }] = useAdjustStockMutation();
   const { data: productData } = useGetProductSelectQuery();
@@ -81,7 +79,6 @@ const AdjustStockModal = ({ record }: Props) => {
     const res = await adjustStock(body);
     if ('data' in res && res.data?.success) {
       form.resetFields();
-      dispatch(closeModal());
     }
   };
 
@@ -95,6 +92,7 @@ const AdjustStockModal = ({ record }: Props) => {
         product_id: record.product_id,
         variant_id: record.variant_id,
         safety_stock: record.safety_stock,
+        bin_location: record.bin_location,
         transaction_type: 'MANUAL_ADJUSTMENT',
       });
     } else {
@@ -251,6 +249,16 @@ const AdjustStockModal = ({ record }: Props) => {
             step={selectedUnit?.allow_decimal ? 0.5 : 1}
             required
             lg={12}
+            rules={[
+              {
+                validator: (_, value) => {
+                  if (value !== undefined && value !== null && Number(value) === 0) {
+                    return Promise.reject(new Error('Quantity change cannot be zero'));
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
           />
 
           <FormInputNumber
@@ -262,6 +270,15 @@ const AdjustStockModal = ({ record }: Props) => {
             min={0}
           />
 
+          <FormInputText
+            name='bin_location'
+            label='Bin / Shelf Location'
+            placeholder='e.g. RACK-A2'
+            required={false}
+            lg={12}
+            rules={[{ max: 50, message: 'Bin location must be at most 50 characters' }]}
+          />
+
           <FormInputTextArea
             name='notes'
             label='Movement Notes / Reference'
@@ -269,6 +286,7 @@ const AdjustStockModal = ({ record }: Props) => {
             required={false}
             lg={24}
             rows={2}
+            rules={[{ max: 500, message: 'Notes must be at most 500 characters' }]}
           />
         </Row>
 

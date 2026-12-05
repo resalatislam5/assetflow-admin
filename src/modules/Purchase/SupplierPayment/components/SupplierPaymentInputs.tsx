@@ -1,6 +1,6 @@
 import { Col, Form, Row, Select, type FormInstance } from 'antd';
 import dayjs from 'dayjs';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   FormFileUpload,
   FormInputDate,
@@ -50,7 +50,12 @@ const SupplierPaymentInputs = ({
 
   const duePurchases = useMemo(() => {
     return (
-      purchaseListRes?.data?.filter((p) => Number(p.due_amount || 0) > 0) || []
+      purchaseListRes?.data?.filter(
+        (p) =>
+          Number(p.due_amount || 0) > 0 &&
+          p.status !== 'CANCELLED' &&
+          p.status !== 'RETURNED',
+      ) || []
     );
   }, [purchaseListRes]);
 
@@ -60,6 +65,17 @@ const SupplierPaymentInputs = ({
       (p) => String(p.id) === String(selectedPurchaseId),
     );
   }, [selectedPurchaseId, duePurchases]);
+
+  useEffect(() => {
+    if (
+      initialPurchaseId &&
+      selectedPurchase?.branch_id &&
+      !isBranch &&
+      !form.getFieldValue('branch_id')
+    ) {
+      form.setFieldValue('branch_id', selectedPurchase.branch_id);
+    }
+  }, [initialPurchaseId, selectedPurchase, isBranch, form]);
 
   const maxPayable = selectedPurchase
     ? Number(selectedPurchase.due_amount)
@@ -144,6 +160,8 @@ const SupplierPaymentInputs = ({
           methodLabel='Payment Method'
           accountName='account_id'
           accountLabel='Disbursement Account'
+          includeExtendedMethods
+          allowedMethods={['CASH', 'BANK', 'MOBILE_BANKING', 'CHEQUE', 'OTHER']}
           required
           methodMd={12}
           accountMd={12}

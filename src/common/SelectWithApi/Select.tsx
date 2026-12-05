@@ -306,6 +306,7 @@ export const TreeSelectCategory = (props: TreeSelectHeadProps) => {
     style,
     treeDefaultExpandAll = true,
     excludeId,
+    headsOnly = false,
     onChange,
     value,
     ...rest
@@ -572,7 +573,6 @@ export const SelectAccount = ({
   const { data, isLoading } = useGetAccountSelectQuery();
   const options = data?.data?.length
     ? data.data
-        .filter((acc) => !acc.is_group)
         .filter((acc) => !accountCategory || acc.account_category === accountCategory)
         .filter((acc) => !accountType || acc.account_type === accountType)
         .map((acc) => ({
@@ -612,6 +612,7 @@ export type TreeSelectHeadProps = {
   onChange?: TreeSelectProps['onChange'];
   value?: TreeSelectProps['value'];
   excludeId?: string | number;
+  headsOnly?: boolean;
   [key: string]: unknown;
 } & Omit<FormItemProps, 'name' | 'label' | 'defaultValue'>;
 
@@ -637,6 +638,7 @@ export const TreeSelectAccountHead = (props: TreeSelectHeadProps) => {
     style,
     treeDefaultExpandAll = true,
     excludeId,
+    headsOnly = false,
     onChange,
     value,
     ...rest
@@ -645,7 +647,13 @@ export const TreeSelectAccountHead = (props: TreeSelectHeadProps) => {
   const transformTree = (nodes?: IAccountHeadTreeNode[]): TreeSelectProps['treeData'] => {
     if (!nodes?.length) return [];
     return nodes
-      .filter((node) => !excludeId || String(node.id) !== String(excludeId))
+      .filter((node) => {
+        if (excludeId && String(node.id) === String(excludeId)) return false;
+        if (headsOnly && (node.is_account === true || node.status === 'INACTIVE')) {
+          return false;
+        }
+        return true;
+      })
       .map((node) => {
         const titleText = node.title || (node.code ? `${node.code} - ${node.name}` : node.name);
         return {
@@ -658,7 +666,10 @@ export const TreeSelectAccountHead = (props: TreeSelectHeadProps) => {
       });
   };
 
-  const treeData = useMemo(() => transformTree(data?.data), [data?.data, excludeId]);
+  const treeData = useMemo(
+    () => transformTree(data?.data),
+    [data?.data, excludeId, headsOnly],
+  );
 
   const safeValue = useMemo(() => {
     if (value === undefined || value === null || (typeof value === 'number' && Number.isNaN(value))) {
@@ -820,7 +831,6 @@ const FallbackSelect = (props: SelectItemProps) => {
   );
 };
 
-export const SelectCountry = FallbackSelect;
 export const SelectDepartment = FallbackSelect;
 export const SelectDesignation = FallbackSelect;
 export const SelectEmployee = FallbackSelect;

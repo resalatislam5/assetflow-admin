@@ -1,7 +1,5 @@
 import { Card } from 'antd';
 import { useForm } from 'antd/es/form/Form';
-import { closeModal } from '../../../../app/features/modalSlice';
-import { useAppDispatch } from '../../../../app/hooks/hooks';
 import { sanitizeObjectValue } from '../../../../common/utils/sanitizeObjectValue';
 import { useCreateAccountMutation } from '../api/accountEndpoints';
 import type { ICreateAccount } from '../types/accountTypes';
@@ -9,7 +7,6 @@ import AccountInputs from './AccountInputs';
 
 const CreateAccount = () => {
   const [form] = useForm<ICreateAccount>();
-  const dispatch = useAppDispatch();
   const [create, { isLoading }] = useCreateAccountMutation();
 
   const onFinish = (values: ICreateAccount) => {
@@ -18,7 +15,6 @@ const CreateAccount = () => {
       .unwrap()
       .then(() => {
         form.resetFields();
-        dispatch(closeModal());
       });
   };
 

@@ -3,6 +3,7 @@ import { openModal } from '../../../../app/features/modalSlice';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import DeleteButton from '../../../../common/Button/DeleteButton';
 import EditButton from '../../../../common/Button/EditButton';
+import ViewButton from '../../../../common/Button/ViewButton';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
 import { useQueryParams } from '../../../../common/hooks/useQueryParams';
 import AntTable from '../../../../common/Table/AntTable';
@@ -13,10 +14,11 @@ import {
 } from '../api/branchEndpoints';
 import CreateBranch from '../components/CreateBranch';
 import UpdateBranch from '../components/UpdateBranch';
+import ViewBranch from '../components/ViewBranch';
 import type { IBranch, IBranchQuery } from '../types/branchTypes';
 
 const BranchList = () => {
-  const { can_create, can_delete, can_update } = useCheckPermission('INVENTORY');
+  const { can_create, can_delete, can_update } = useCheckPermission('BRANCH');
   const dispatch = useAppDispatch();
   const { query, setQuery } = useQueryParams<IBranchQuery>();
 
@@ -24,11 +26,17 @@ const BranchList = () => {
   const [deleteBranch, { isLoading: isDeleting }] = useDeleteBranchMutation();
 
   const handleStatusFilter = (value?: string) => {
-    setQuery({ is_active: value !== undefined && value !== '' ? value : undefined, page: 1 });
+    setQuery({
+      is_active: value !== undefined && value !== '' ? value : undefined,
+      page: 1,
+    });
   };
 
   const handleMainBranchFilter = (value?: string) => {
-    setQuery({ is_main_branch: value !== undefined && value !== '' ? value : undefined, page: 1 });
+    setQuery({
+      is_main_branch: value !== undefined && value !== '' ? value : undefined,
+      page: 1,
+    });
   };
 
   return (
@@ -45,7 +53,7 @@ const BranchList = () => {
             title: 'Create Branch',
             content: <CreateBranch />,
             open: true,
-            width: 700,
+            width: 720,
           })
         )
       }
@@ -56,7 +64,11 @@ const BranchList = () => {
               style={{ width: '100%' }}
               placeholder='Filter by Status'
               allowClear
-              value={query.is_active !== undefined ? String(query.is_active) : undefined}
+              value={
+                query.is_active !== undefined
+                  ? String(query.is_active)
+                  : undefined
+              }
               onChange={handleStatusFilter}
               options={[
                 { label: 'ACTIVE', value: 'true' },
@@ -69,7 +81,11 @@ const BranchList = () => {
               style={{ width: '100%' }}
               placeholder='Filter by Type'
               allowClear
-              value={query.is_main_branch !== undefined ? String(query.is_main_branch) : undefined}
+              value={
+                query.is_main_branch !== undefined
+                  ? String(query.is_main_branch)
+                  : undefined
+              }
               onChange={handleMainBranchFilter}
               options={[
                 { label: 'Headquarters Only', value: 'true' },
@@ -92,7 +108,7 @@ const BranchList = () => {
             title: 'Code',
             dataIndex: 'code',
             key: 'code',
-            width: 140,
+            width: 130,
             render: (code: string) => (
               <Tag color='purple' style={{ fontWeight: 600 }}>
                 {code}
@@ -115,10 +131,24 @@ const BranchList = () => {
             ),
           },
           {
+            title: 'Manager',
+            dataIndex: 'manager_name',
+            key: 'manager_name',
+            render: (managerName: string) => managerName || '-',
+          },
+          {
+            title: 'Invoice Prefix',
+            dataIndex: 'invoice_prefix',
+            key: 'invoice_prefix',
+            width: 120,
+            render: (prefix: string) =>
+              prefix ? <Tag color='blue'>{prefix}</Tag> : '-',
+          },
+          {
             title: 'City',
             dataIndex: 'city',
             key: 'city',
-            width: 120,
+            width: 110,
             render: (city: string) => city || '-',
           },
           {
@@ -153,10 +183,22 @@ const BranchList = () => {
           {
             title: 'Action',
             key: 'action',
-            width: 120,
+            width: 130,
             align: 'center',
             render: (_, record: IBranch) => (
               <Space size='small'>
+                <ViewButton
+                  onClick={() =>
+                    dispatch(
+                      openModal({
+                        title: 'Branch Details',
+                        content: <ViewBranch id={record.id} />,
+                        open: true,
+                        width: 820,
+                      })
+                    )
+                  }
+                />
                 <EditButton
                   can_update={can_update}
                   onClick={() =>
@@ -165,7 +207,7 @@ const BranchList = () => {
                         title: 'Update Branch',
                         content: <UpdateBranch record={record} />,
                         open: true,
-                        width: 700,
+                        width: 720,
                       })
                     )
                   }

@@ -1,5 +1,6 @@
 import { Button, Select, Space, Tag, Tooltip } from 'antd';
 import { DollarCircleOutlined } from '@ant-design/icons';
+import { useState } from 'react';
 import { openModal } from '../../../../app/features/modalSlice';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import DeleteButton from '../../../../common/Button/DeleteButton';
@@ -32,9 +33,10 @@ const PurchaseList = () => {
   const dispatch = useAppDispatch();
   const { query, setQuery } = useQueryParams();
   const { data, isLoading, isFetching } = useGetPurchaseListQuery(query);
-  const [deletePurchase, { isLoading: isDeleting }] =
-    useDeletePurchaseMutation();
+  const [deletePurchase] = useDeletePurchaseMutation();
   const [updatePurchaseStatus] = useUpdatePurchaseStatusMutation();
+  const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const getPaymentStatusTag = (status: string) => {
     switch (status) {
@@ -237,25 +239,35 @@ const PurchaseList = () => {
             title: 'Order Status',
             width: 140,
             render: (status: string, record: IPurchaseList) => {
-              if (!can_update || status === 'RETURNED') {
+              if (
+                !can_update ||
+                status === 'RETURNED' ||
+                status === 'PARTIALLY_RECEIVED'
+              ) {
                 return getOrderStatusTag(status);
               }
               return (
                 <Select
                   size='small'
                   value={status}
+                  loading={updatingStatusId === record.id}
+                  disabled={updatingStatusId === record.id}
                   style={{ width: '100%', minWidth: 120 }}
                   onChange={async (newStatus) => {
-                    await updatePurchaseStatus({
-                      id: record.id,
-                      status: newStatus,
-                    });
+                    setUpdatingStatusId(record.id);
+                    try {
+                      await updatePurchaseStatus({
+                        id: record.id,
+                        status: newStatus,
+                      });
+                    } finally {
+                      setUpdatingStatusId(null);
+                    }
                   }}
                   options={[
                     { label: 'RECEIVED', value: 'RECEIVED' },
                     { label: 'PENDING', value: 'PENDING' },
                     { label: 'ORDERED', value: 'ORDERED' },
-                    { label: 'PARTIAL', value: 'PARTIALLY_RECEIVED' },
                     { label: 'CANCELLED', value: 'CANCELLED' },
                   ]}
                 />
@@ -318,27 +330,35 @@ const PurchaseList = () => {
                       />
                     </Tooltip>
                   )}
-                {record.status !== 'RETURNED' && (
-                  <EditButton
-                    can_update={can_update}
-                    onClick={() =>
-                      dispatch(
-                        openModal({
-                          title: 'Update Purchase Invoice',
-                          content: <UpdatePurchase id={record.id} />,
-                          open: true,
-                          width: 1000,
-                        }),
-                      )
-                    }
-                  />
-                )}
+                {record.status !== 'RETURNED' &&
+                  record.status !== 'PARTIALLY_RECEIVED' && (
+                    <EditButton
+                      can_update={can_update}
+                      onClick={() =>
+                        dispatch(
+                          openModal({
+                            title: 'Update Purchase Invoice',
+                            content: <UpdatePurchase id={record.id} />,
+                            open: true,
+                            width: 1000,
+                          }),
+                        )
+                      }
+                    />
+                  )}
                 <DeleteButton
                   can_delete={can_delete}
-                  loading={isDeleting}
+                  loading={deletingId === record.id}
                   popconfirmTitle='Delete Purchase'
                   popconfirmDescription='Are you sure you want to delete this purchase invoice?'
-                  onClick={() => deletePurchase(record.id)}
+                  onClick={async () => {
+                    setDeletingId(record.id);
+                    try {
+                      await deletePurchase(record.id).unwrap();
+                    } finally {
+                      setDeletingId(null);
+                    }
+                  }}
                 />
               </Space>
             ),

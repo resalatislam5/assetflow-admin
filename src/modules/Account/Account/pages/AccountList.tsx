@@ -1,32 +1,40 @@
-import { Card, Col, Row, Space, Statistic, Tag } from 'antd';
-import { useAppDispatch } from '../../../../app/hooks/hooks';
+import { Button, Card, Col, Row, Select, Space, Statistic, Tag } from 'antd';
 import { openModal } from '../../../../app/features/modalSlice';
+import { useAppDispatch } from '../../../../app/hooks/hooks';
+import DeleteButton from '../../../../common/Button/DeleteButton';
+import EditButton from '../../../../common/Button/EditButton';
+import ViewButton from '../../../../common/Button/ViewButton';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
 import { useQueryParams } from '../../../../common/hooks/useQueryParams';
-import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import AntTable from '../../../../common/Table/AntTable';
-import { getStatusTag } from '../../../../common/utils/status';
-import ViewButton from '../../../../common/Button/ViewButton';
-import EditButton from '../../../../common/Button/EditButton';
-import DeleteButton from '../../../../common/Button/DeleteButton';
+import Iconify from '../../../../common/Table/Iconify';
 import {
   dateAndTimeFormat,
   formatLabel,
 } from '../../../../common/utils/helper.function';
+import { getStatusTag } from '../../../../common/utils/status';
+import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import {
   useDeleteAccountMutation,
   useGetAccountListQuery,
+  useGetAccountSummaryQuery,
 } from '../api/accountEndpoints';
-import type { IAccountList } from '../types/accountTypes';
 import CreateAccount from '../components/CreateAccount';
 import UpdateAccount from '../components/UpdateAccount';
 import ViewAccount from '../components/ViewAccount';
+import {
+  ACCOUNT_CATEGORY_OPTIONS,
+  ACCOUNT_STATUS_OPTIONS,
+  ACCOUNT_TYPE_OPTIONS,
+  type IAccountList,
+} from '../types/accountTypes';
 
 const AccountList = () => {
   const { can_create, can_delete, can_update } = useCheckPermission('ACCOUNT');
   const dispatch = useAppDispatch();
-  const { query } = useQueryParams();
+  const { query, setQuery } = useQueryParams();
   const { data, isLoading, isFetching } = useGetAccountListQuery(query);
+  const { data: summaryData } = useGetAccountSummaryQuery();
   const [deleteAccount, { isLoading: isDeleting }] = useDeleteAccountMutation();
 
   const getTypeTag = (type: string) => {
@@ -43,16 +51,58 @@ const AccountList = () => {
   };
 
   const accounts = data?.data || [];
-  const cashBalance = accounts
-    .filter((a) => a.account_type === 'CASH')
-    .reduce((sum, a) => sum + Number(a.current_balance || 0), 0);
-  const bankBalance = accounts
-    .filter((a) => a.account_type === 'BANK')
-    .reduce((sum, a) => sum + Number(a.current_balance || 0), 0);
-  const mobileBankingBalance = accounts
-    .filter((a) => a.account_type === 'MOBILE_BANKING')
-    .reduce((sum, a) => sum + Number(a.current_balance || 0), 0);
-  const totalBalance = cashBalance + bankBalance + mobileBankingBalance;
+  const summary = summaryData?.data;
+  const cashBalance = summary?.totalCash ?? 0;
+  const bankBalance = summary?.totalBank ?? 0;
+  const mobileBankingBalance = summary?.totalMobileBanking ?? 0;
+  const totalBalance = summary?.totalBalance ?? 0;
+  const totalAccounts = summary?.totalAccounts ?? data?.total ?? 0;
+
+  const handleExportCsv = () => {
+    const headers = [
+      'ID',
+      'Account Name',
+      'Account Head',
+      'Category',
+      'Type',
+      'Scope / Branch',
+      'Account Number',
+      'Bank Name',
+      'Bank Branch',
+      'Current Balance',
+      'Status',
+      'Created At',
+    ];
+    const escapeCell = (val: unknown) => {
+      const str = String(val ?? '').replace(/"/g, '""');
+      return `"${str}"`;
+    };
+    const rows = accounts.map((acc) => [
+      acc.id,
+      acc.name,
+      acc.head_name || '',
+      acc.account_category || '',
+      acc.account_type,
+      acc.is_global ? 'GLOBAL' : acc.branch_display_name || '',
+      acc.account_number || '',
+      acc.bank_name || '',
+      acc.branch_name || '',
+      Number(acc.current_balance || 0).toFixed(2),
+      acc.status,
+      acc.created_at,
+    ]);
+    const csvContent = [
+      headers.map(escapeCell).join(','),
+      ...rows.map((r) => r.map(escapeCell).join(',')),
+    ].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `accounts-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <ContainerLayout
@@ -62,12 +112,55 @@ const AccountList = () => {
             title: 'Create Account',
             content: <CreateAccount />,
             open: true,
-            width: 600,
+            width: 650,
           }),
         )
       }
       title='Account List'
       options={{ showButton: can_create }}
+      additionalFilter={
+        <>
+          <Col xs={24} sm={8} lg={4}>
+            <Select
+              allowClear
+              style={{ width: '100%' }}
+              placeholder='Account Type'
+              value={query.account_type || undefined}
+              options={ACCOUNT_TYPE_OPTIONS}
+              onChange={(val) => setQuery({ account_type: val || '' })}
+            />
+          </Col>
+          <Col xs={24} sm={8} lg={4}>
+            <Select
+              allowClear
+              style={{ width: '100%' }}
+              placeholder='Account Category'
+              value={query.account_category || undefined}
+              options={ACCOUNT_CATEGORY_OPTIONS}
+              onChange={(val) => setQuery({ account_category: val || '' })}
+            />
+          </Col>
+          <Col xs={24} sm={8} lg={3}>
+            <Select
+              allowClear
+              style={{ width: '100%' }}
+              placeholder='Status'
+              value={query.status || undefined}
+              options={ACCOUNT_STATUS_OPTIONS}
+              onChange={(val) => setQuery({ status: val || '' })}
+            />
+          </Col>
+          <Col>
+            <Button
+              onClick={handleExportCsv}
+              disabled={!accounts.length}
+              icon={<Iconify icon='mdi:file-delimited-outline' />}
+            >
+              Export CSV
+            </Button>
+          </Col>
+        </>
+      }
     >
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={12} lg={6}>
@@ -152,7 +245,7 @@ const AccountList = () => {
             <Statistic
               title={
                 <span style={{ color: '#d48806', fontWeight: 600 }}>
-                  Total Treasury Liquidity
+                  Total Treasury Liquidity ({totalAccounts})
                 </span>
               }
               value={totalBalance}
@@ -164,7 +257,7 @@ const AccountList = () => {
         </Col>
       </Row>
       <AntTable<IAccountList>
-        dataSource={data?.data}
+        dataSource={accounts}
         rowKey='id'
         bordered
         size='small'
@@ -206,13 +299,36 @@ const AccountList = () => {
             render: (text) => getTypeTag(text),
           },
           {
+            dataIndex: 'branch_display_name',
+            key: 'branch_display_name',
+            title: 'Scope / Branch',
+            width: 130,
+            render: (_text, record) =>
+              record.is_global ? (
+                <Tag color='blue'>GLOBAL</Tag>
+              ) : (
+                <Tag color='cyan'>
+                  {record.branch_display_name || 'Unassigned'}
+                </Tag>
+              ),
+          },
+          {
             dataIndex: 'account_number',
             key: 'account_number',
             title: 'Account / Bank Info',
             render: (_text, record) => (
               <Space direction='vertical' size={0}>
-                {record.account_number && <span><strong>No:</strong> {record.account_number}</span>}
-                {record.bank_name && <span style={{ color: '#888' }}>{record.bank_name} {record.branch_name ? `(${record.branch_name})` : ''}</span>}
+                {record.account_number && (
+                  <span>
+                    <strong>No:</strong> {record.account_number}
+                  </span>
+                )}
+                {record.bank_name && (
+                  <span style={{ color: '#888' }}>
+                    {record.bank_name}{' '}
+                    {record.branch_name ? `(${record.branch_name})` : ''}
+                  </span>
+                )}
                 {!record.account_number && !record.bank_name && <span>-</span>}
               </Space>
             ),
@@ -248,9 +364,9 @@ const AccountList = () => {
                     dispatch(
                       openModal({
                         title: 'View Account',
-                        content: <ViewAccount record={record} />,
+                        content: <ViewAccount id={record.id} />,
                         open: true,
-                        width: 600,
+                        width: 760,
                       }),
                     )
                   }
@@ -263,7 +379,7 @@ const AccountList = () => {
                         title: 'Update Account',
                         content: <UpdateAccount record={record} />,
                         open: true,
-                        width: 600,
+                        width: 650,
                       }),
                     )
                   }

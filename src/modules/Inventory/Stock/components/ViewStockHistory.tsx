@@ -5,10 +5,31 @@ import {
   ReloadOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
-import { Card, Col, Descriptions, Divider, Row, Spin, Statistic, Table, Tag } from 'antd';
+import {
+  Card,
+  Col,
+  Descriptions,
+  Divider,
+  Row,
+  Spin,
+  Statistic,
+  Table,
+  Tabs,
+  Tag,
+} from 'antd';
 import { dateAndTimeFormat } from '../../../../common/utils/helper.function';
-import { useGetSingleStockQuery } from '../api/stockEndpoints';
-import type { IStockLog, TransactionType } from '../types/stockTypes';
+import {
+  useGetSingleStockQuery,
+  useGetStockBatchesQuery,
+  useGetStockLogsQuery,
+  useGetStockSerialsQuery,
+} from '../api/stockEndpoints';
+import type {
+  IStockBatch,
+  IStockLog,
+  IStockSerial,
+  TransactionType,
+} from '../types/stockTypes';
 
 type Props = {
   id: number | string;
@@ -17,6 +38,19 @@ type Props = {
 const ViewStockHistory = ({ id }: Props) => {
   const { data, isLoading } = useGetSingleStockQuery(id);
   const stock = data?.data;
+
+  const { data: logsData, isLoading: isLogsLoading } = useGetStockLogsQuery(id);
+  const { data: batchesData, isLoading: isBatchesLoading } =
+    useGetStockBatchesQuery(
+      {
+        product_id: stock?.product_id,
+        warehouse_id: stock?.warehouse_id,
+        limit: 50,
+      },
+      { skip: !stock },
+    );
+  const { data: serialsData, isLoading: isSerialsLoading } =
+    useGetStockSerialsQuery({ id }, { skip: !stock });
 
   if (isLoading) {
     return (
@@ -106,6 +140,29 @@ const ViewStockHistory = ({ id }: Props) => {
     }
   };
 
+  const getExpiryTag = (status?: string) => {
+    if (status === 'EXPIRED') return <Tag color='red'>EXPIRED</Tag>;
+    if (status === 'NEAR_EXPIRY') return <Tag color='orange'>NEAR EXPIRY</Tag>;
+    return <Tag color='green'>VALID</Tag>;
+  };
+
+  const getSerialStatusTag = (status: string) => {
+    switch (status) {
+      case 'AVAILABLE':
+        return <Tag color='green'>AVAILABLE</Tag>;
+      case 'SOLD':
+        return <Tag color='blue'>SOLD</Tag>;
+      case 'DEFECTIVE':
+        return <Tag color='red'>DEFECTIVE</Tag>;
+      case 'TRANSFERRED':
+        return <Tag color='orange'>TRANSFERRED</Tag>;
+      case 'RETURNED':
+        return <Tag color='purple'>RETURNED</Tag>;
+      default:
+        return <Tag>{status}</Tag>;
+    }
+  };
+
   return (
     <Card size='small' className='modal-container'>
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
@@ -173,8 +230,8 @@ const ViewStockHistory = ({ id }: Props) => {
               stock.stock_status === 'IN_STOCK'
                 ? 'green'
                 : stock.stock_status === 'LOW_STOCK'
-                ? 'orange'
-                : 'red'
+                  ? 'orange'
+                  : 'red'
             }
           >
             {stock.stock_status}
@@ -182,66 +239,187 @@ const ViewStockHistory = ({ id }: Props) => {
         </Descriptions.Item>
       </Descriptions>
 
-      <Divider style={{ margin: '16px 0 12px' }}>Stock Movement Logs</Divider>
+      <Divider style={{ margin: '12px 0' }} />
 
-      <Table<IStockLog>
-        dataSource={stock.stock_logs || []}
-        rowKey={(record, index) => record.id || String(index)}
-        size='small'
-        bordered
-        pagination={{ pageSize: 5 }}
-        columns={[
+      <Tabs
+        defaultActiveKey='logs'
+        items={[
           {
-            title: 'Date',
-            dataIndex: 'created_at',
-            key: 'created_at',
-            render: (text) => dateAndTimeFormat(text),
-          },
-          {
-            title: 'Movement Type',
-            dataIndex: 'transaction_type',
-            key: 'transaction_type',
-            render: (type: TransactionType) => getTransactionTag(type),
-          },
-          {
-            title: 'Change',
-            dataIndex: 'quantity_change',
-            key: 'quantity_change',
-            render: (change: number) => (
-              <span
-                style={{
-                  fontWeight: 600,
-                  color: change > 0 ? '#52c41a' : change < 0 ? '#ff4d4f' : '#666',
-                }}
-              >
-                {change > 0 ? `+${change}` : change}
-              </span>
+            key: 'logs',
+            label: `Movement Logs (${logsData?.data?.length || 0})`,
+            children: (
+              <Table<IStockLog>
+                dataSource={logsData?.data || []}
+                loading={isLogsLoading}
+                rowKey='id'
+                size='small'
+                bordered
+                pagination={{ pageSize: 5 }}
+                columns={[
+                  {
+                    title: 'Date',
+                    dataIndex: 'created_at',
+                    key: 'created_at',
+                    render: (text: string) => dateAndTimeFormat(text),
+                  },
+                  {
+                    title: 'Movement Type',
+                    dataIndex: 'transaction_type',
+                    key: 'transaction_type',
+                    render: (type: TransactionType) => getTransactionTag(type),
+                  },
+                  {
+                    title: 'Batch',
+                    dataIndex: 'batch_number',
+                    key: 'batch_number',
+                    render: (bn?: string) => (bn ? <Tag>{bn}</Tag> : '-'),
+                  },
+                  {
+                    title: 'Change',
+                    dataIndex: 'quantity_change',
+                    key: 'quantity_change',
+                    render: (change: number) => (
+                      <span
+                        style={{
+                          fontWeight: 600,
+                          color: change > 0 ? '#52c41a' : change < 0 ? '#ff4d4f' : '#666',
+                        }}
+                      >
+                        {change > 0 ? `+${change}` : change}
+                      </span>
+                    ),
+                  },
+                  {
+                    title: 'Previous Qty',
+                    dataIndex: 'previous_quantity',
+                    key: 'previous_quantity',
+                    align: 'center',
+                  },
+                  {
+                    title: 'New Qty',
+                    dataIndex: 'new_quantity',
+                    key: 'new_quantity',
+                    align: 'center',
+                    render: (val: number) => <strong>{val}</strong>,
+                  },
+                  {
+                    title: 'Notes',
+                    dataIndex: 'notes',
+                    key: 'notes',
+                    render: (notes?: string) => notes || <span style={{ color: '#999' }}>-</span>,
+                  },
+                  {
+                    title: 'Recorded By',
+                    dataIndex: 'created_by_name',
+                    key: 'created_by_name',
+                    render: (name?: string) => name || <span style={{ color: '#999' }}>System</span>,
+                  },
+                ]}
+              />
             ),
           },
           {
-            title: 'Previous Qty',
-            dataIndex: 'previous_quantity',
-            key: 'previous_quantity',
-            align: 'center',
+            key: 'batches',
+            label: `Batches & Expiry (${batchesData?.data?.length || 0})`,
+            children: (
+              <Table<IStockBatch>
+                dataSource={batchesData?.data || []}
+                loading={isBatchesLoading}
+                rowKey='id'
+                size='small'
+                bordered
+                pagination={{ pageSize: 5 }}
+                columns={[
+                  {
+                    title: 'Batch No',
+                    dataIndex: 'batch_number',
+                    key: 'batch_number',
+                    render: (val: string) => <Tag color='blue'>{val}</Tag>,
+                  },
+                  {
+                    title: 'Initial Qty',
+                    dataIndex: 'quantity',
+                    key: 'quantity',
+                    align: 'center',
+                  },
+                  {
+                    title: 'Remaining Qty',
+                    dataIndex: 'remaining_quantity',
+                    key: 'remaining_quantity',
+                    align: 'center',
+                    render: (val: number) => <strong>{val}</strong>,
+                  },
+                  {
+                    title: 'Cost Price',
+                    dataIndex: 'purchase_price',
+                    key: 'purchase_price',
+                    align: 'right',
+                  },
+                  {
+                    title: 'MRP',
+                    dataIndex: 'mrp',
+                    key: 'mrp',
+                    align: 'right',
+                    render: (val?: number) => val ?? '-',
+                  },
+                  {
+                    title: 'Expiry Date',
+                    dataIndex: 'expiry_date',
+                    key: 'expiry_date',
+                    render: (val?: string | null) =>
+                      val ? new Date(val).toLocaleDateString() : '-',
+                  },
+                  {
+                    title: 'Status',
+                    dataIndex: 'expiry_status',
+                    key: 'expiry_status',
+                    align: 'center',
+                    render: (status?: string) => getExpiryTag(status),
+                  },
+                ]}
+              />
+            ),
           },
           {
-            title: 'New Qty',
-            dataIndex: 'new_quantity',
-            key: 'new_quantity',
-            align: 'center',
-            render: (val: number) => <strong>{val}</strong>,
-          },
-          {
-            title: 'Notes',
-            dataIndex: 'notes',
-            key: 'notes',
-            render: (notes) => notes || <span style={{ color: '#999' }}>-</span>,
-          },
-          {
-            title: 'Recorded By',
-            dataIndex: 'created_by_name',
-            key: 'created_by_name',
-            render: (name) => name || <span style={{ color: '#999' }}>System</span>,
+            key: 'serials',
+            label: `Serials / IMEI (${serialsData?.data?.length || 0})`,
+            children: (
+              <Table<IStockSerial>
+                dataSource={serialsData?.data || []}
+                loading={isSerialsLoading}
+                rowKey='id'
+                size='small'
+                bordered
+                pagination={{ pageSize: 5 }}
+                columns={[
+                  {
+                    title: 'Serial / IMEI',
+                    dataIndex: 'serial_number',
+                    key: 'serial_number',
+                    render: (val: string) => <code>{val}</code>,
+                  },
+                  {
+                    title: 'Batch No',
+                    dataIndex: 'batch_number',
+                    key: 'batch_number',
+                    render: (val?: string) => val || '-',
+                  },
+                  {
+                    title: 'Status',
+                    dataIndex: 'status',
+                    key: 'status',
+                    align: 'center',
+                    render: (status: string) => getSerialStatusTag(status),
+                  },
+                  {
+                    title: 'Notes',
+                    dataIndex: 'notes',
+                    key: 'notes',
+                    render: (notes?: string | null) => notes || '-',
+                  },
+                ]}
+              />
+            ),
           },
         ]}
       />

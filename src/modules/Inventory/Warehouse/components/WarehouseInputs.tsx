@@ -1,6 +1,7 @@
 import { Form, Row, type FormInstance } from 'antd';
 import FromSubmit from '../../../../common/Button/FromSubmit';
 import {
+  FormInputEmail,
   FormInputSelect,
   FormInputText,
   FormInputTextArea,
@@ -34,6 +35,12 @@ const WarehouseInputs = ({ onFinish, form, loading, editMode }: Props) => {
           placeholder='Enter warehouse name'
           required
           lg={12}
+          rules={[
+            {
+              max: 150,
+              message: 'Warehouse name must be at most 150 characters',
+            },
+          ]}
         />
 
         <FormInputText
@@ -42,6 +49,13 @@ const WarehouseInputs = ({ onFinish, form, loading, editMode }: Props) => {
           placeholder='e.g. WH-DHAKA-01'
           required
           lg={12}
+          normalize={(value: string) => value?.toUpperCase()}
+          rules={[
+            {
+              max: 50,
+              message: 'Warehouse code must be at most 50 characters',
+            },
+          ]}
         />
 
         <SelectBranch
@@ -71,14 +85,26 @@ const WarehouseInputs = ({ onFinish, form, loading, editMode }: Props) => {
           placeholder='e.g. +8801700000000'
           required={false}
           lg={12}
+          rules={[
+            {
+              max: 30,
+              message: 'Contact phone must be at most 30 characters',
+            },
+          ]}
         />
 
-        <FormInputText
+        <FormInputEmail
           name='email'
           label='Contact Email'
           placeholder='e.g. warehouse@example.com'
           required={false}
           lg={12}
+          rules={[
+            {
+              max: 100,
+              message: 'Contact email must be at most 100 characters',
+            },
+          ]}
         />
 
         <FormInputSelect

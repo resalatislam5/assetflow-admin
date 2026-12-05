@@ -1,6 +1,9 @@
+import { PrinterOutlined } from '@ant-design/icons';
 import {
+  Button,
   Card,
   Descriptions,
+  Space,
   Spin,
   Table,
   Tag,
@@ -61,8 +64,184 @@ const ViewPurchase = ({ id }: Props) => {
     }
   };
 
+  const escapeHtml = (value: string) =>
+    value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const formatMoney = (val: unknown) =>
+    Number(val || 0).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank', 'width=900,height=700');
+    if (!printWindow) return;
+
+    const itemRows = (purchase.items || [])
+      .map((item, idx) => {
+        const lineTotal =
+          item.subtotal !== undefined
+            ? item.subtotal
+            : item.total_cost ??
+              Number(item.quantity) *
+                Number(item.unit_cost || item.purchase_price || 0);
+        const variantLabel = item.variant_name
+          ? ` (${escapeHtml(item.variant_name)})`
+          : '';
+        const returnedText =
+          Number(item.returned_quantity || 0) > 0
+            ? `<div style="font-size:11px;color:#cf1322;">Returned: ${Number(item.returned_quantity)}</div>`
+            : '';
+        return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td>
+              <strong>${escapeHtml(item.product_title || '')}</strong>${variantLabel}
+              ${item.product_sku ? `<div style="font-size:11px;color:#666;">SKU: ${escapeHtml(item.product_sku)}</div>` : ''}
+            </td>
+            <td>
+              ${item.batch_number ? escapeHtml(item.batch_number) : '-'}
+              ${item.expiry_date ? `<div style="font-size:11px;color:#666;">Exp: ${escapeHtml(item.expiry_date.slice(0, 10))}</div>` : ''}
+            </td>
+            <td style="text-align:center;">
+              ${Number(item.quantity)} ${escapeHtml(item.unit_name || '')}
+              ${returnedText}
+            </td>
+            <td style="text-align:right;">৳ ${formatMoney(item.unit_cost ?? item.purchase_price)}</td>
+            <td style="text-align:right;"><strong>৳ ${formatMoney(lineTotal)}</strong></td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const paymentRows = (purchase.payments || [])
+      .map(
+        (pay) => `
+          <tr>
+            <td>${escapeHtml(pay.payment_number)}</td>
+            <td>${escapeHtml(pay.payment_date ? dateAndTimeFormat(pay.payment_date) : '')}</td>
+            <td>${escapeHtml(pay.account_name)} (${escapeHtml(pay.account_type)})</td>
+            <td>${escapeHtml(pay.payment_method || 'CASH')}</td>
+            <td style="text-align:right;">৳ ${formatMoney(pay.amount)}</td>
+          </tr>
+        `,
+      )
+      .join('');
+
+    const paymentsSection =
+      purchase.payments && purchase.payments.length > 0
+        ? `
+          <h3 style="margin:20px 0 8px;font-size:14px;">Settlement & Payment Vouchers</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Voucher No</th>
+                <th>Date</th>
+                <th>Account</th>
+                <th>Method</th>
+                <th style="text-align:right;">Amount</th>
+              </tr>
+            </thead>
+            <tbody>${paymentRows}</tbody>
+          </table>
+        `
+        : '';
+
+    const html = `
+      <!doctype html>
+      <html>
+        <head>
+          <title>Purchase Invoice - ${escapeHtml(purchase.purchase_number)}</title>
+          <style>
+            body { font-family: Arial, sans-serif; color: #1f2937; margin: 24px; font-size: 13px; }
+            .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 12px; margin-bottom: 16px; }
+            .title { font-size: 20px; font-weight: 700; margin: 0; }
+            .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin-bottom: 16px; }
+            .meta-item { border-bottom: 1px solid #e5e7eb; padding: 4px 0; }
+            .label { color: #6b7280; font-size: 12px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+            th, td { border: 1px solid #d1d5db; padding: 6px 8px; vertical-align: top; }
+            th { background: #f3f4f6; text-align: left; font-weight: 600; }
+            .summary { width: 320px; margin-left: auto; margin-top: 16px; }
+            .summary-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #e5e7eb; }
+            .summary-total { font-weight: 700; font-size: 15px; border-top: 2px solid #111827; border-bottom: 2px solid #111827; padding: 6px 0; margin-top: 4px; }
+            @media print { body { margin: 12px; } }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <h1 class="title">PURCHASE INVOICE / GRN</h1>
+              <div style="color:#4b5563;margin-top:4px;">Invoice No: <strong>${escapeHtml(purchase.purchase_number)}</strong></div>
+            </div>
+            <div style="text-align:right;">
+              <div>Order Status: <strong>${escapeHtml(purchase.status)}</strong></div>
+              <div>Payment Status: <strong>${escapeHtml(purchase.payment_status)}</strong></div>
+              <div>Date: <strong>${escapeHtml(purchase.purchase_date ? dateAndTimeFormat(purchase.purchase_date) : 'N/A')}</strong></div>
+            </div>
+          </div>
+          <div class="meta">
+            <div class="meta-item"><span class="label">Supplier:</span> <strong>${escapeHtml(purchase.supplier_name)}</strong>${purchase.supplier_company ? ` (${escapeHtml(purchase.supplier_company)})` : ''}${purchase.supplier_phone ? ` - ${escapeHtml(purchase.supplier_phone)}` : ''}</div>
+            <div class="meta-item"><span class="label">Branch:</span> ${escapeHtml(purchase.branch_name || 'All / Central')}</div>
+            <div class="meta-item"><span class="label">Warehouse:</span> ${escapeHtml(purchase.warehouse_name || 'N/A')}</div>
+            ${purchase.notes ? `<div class="meta-item"><span class="label">Notes:</span> ${escapeHtml(purchase.notes)}</div>` : ''}
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="width:40px;text-align:center;">#</th>
+                <th>Product</th>
+                <th style="width:130px;">Batch / Expiry</th>
+                <th style="width:110px;text-align:center;">Quantity</th>
+                <th style="width:110px;text-align:right;">Unit Cost</th>
+                <th style="width:120px;text-align:right;">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody>${itemRows}</tbody>
+          </table>
+          <div class="summary">
+            <div class="summary-row"><span>Subtotal</span><span>৳ ${formatMoney(purchase.subtotal_amount)}</span></div>
+            <div class="summary-row"><span>Discount</span><span>- ৳ ${formatMoney(purchase.discount_amount)}</span></div>
+            <div class="summary-row"><span>Shipping Cost</span><span>+ ৳ ${formatMoney(purchase.shipping_cost)}</span></div>
+            <div class="summary-row summary-total"><span>Grand Total</span><span>৳ ${formatMoney(purchase.grand_total || purchase.grand_total_amount)}</span></div>
+            <div class="summary-row"><span>Paid Amount</span><span>৳ ${formatMoney(purchase.paid_amount)}</span></div>
+            <div class="summary-row"><span>Due Payable</span><span>৳ ${formatMoney(purchase.due_amount)}</span></div>
+          </div>
+          ${paymentsSection}
+        </body>
+      </html>
+    `;
+
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+  };
+
   return (
-    <Card size='small' className='modal-container'>
+    <Card
+      size='small'
+      className='modal-container'
+      title={
+        <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+          <span>Purchase Invoice Details</span>
+          <Button
+            type='primary'
+            size='small'
+            icon={<PrinterOutlined />}
+            onClick={handlePrint}
+          >
+            Print Invoice / GRN
+          </Button>
+        </Space>
+      }
+    >
       <Descriptions bordered column={2} size='small'>
         <Descriptions.Item label='Invoice Number'>
           <strong style={{ fontSize: 15, color: '#0958d9' }}>
@@ -183,6 +362,11 @@ const ViewPurchase = ({ id }: Props) => {
                 {Number(record.conversion_factor || 1) > 1 && record.base_quantity !== undefined && (
                   <div style={{ fontSize: 11, color: '#64748b' }}>
                     (= {Number(record.base_quantity)} Base)
+                  </div>
+                )}
+                {Number(record.returned_quantity || 0) > 0 && (
+                  <div style={{ fontSize: 11, color: '#cf1322' }}>
+                    Returned: {Number(record.returned_quantity)} Base
                   </div>
                 )}
               </div>

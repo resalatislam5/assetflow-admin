@@ -22,6 +22,8 @@ import { Link, Outlet } from 'react-router';
 import { toggleTheme } from '../../app/features/themeSlice';
 import { useAppDispatch, useAppSelector } from '../../app/hooks/hooks';
 import { imageUrl } from '../../common/utils/quarry';
+import { useDynamicHead } from '../../common/hooks/useDynamicHead';
+import { useGetAppConfigListQuery } from '../../modules/AppConfig/api/appConfigEndpoints';
 import SideMenu from '../components/SideMenu';
 import NavbarLocationSelector from '../components/NavbarLocationSelector';
 const { Header } = Layout;
@@ -100,6 +102,13 @@ const MainLayout = () => {
   const dispatch = useAppDispatch();
   const { mode } = useAppSelector((state) => state.theme);
   const { user } = useAppSelector((state) => state.auth);
+  const { data: appConfigRes } = useGetAppConfigListQuery();
+  const appConfig = appConfigRes?.data;
+
+  useDynamicHead(
+    appConfig?.company_name || 'AssetFlow',
+    appConfig?.favicon ? imageUrl + appConfig.favicon : undefined,
+  );
 
   const handleCollapse = useCallback((value: boolean) => {
     setCollapsed(value);

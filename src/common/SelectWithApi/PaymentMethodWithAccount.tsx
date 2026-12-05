@@ -1,4 +1,5 @@
 import { Form, type FormInstance } from 'antd';
+import type { Rule } from 'antd/es/form';
 import { FormInputSelect } from '../Form/FormIInput';
 import { SelectAccount } from './Select';
 
@@ -32,6 +33,7 @@ export interface PaymentMethodWithAccountProps {
   accountLg?: number;
   allowedMethods?: ExtendedPaymentMethodType[];
   accountCategory?: string;
+  accountRules?: Rule[];
 }
 
 const DEFAULT_PAYMENT_METHODS: { label: string; value: PaymentMethodType }[] = [
@@ -75,6 +77,7 @@ export const PaymentMethodWithAccount = ({
   accountLg,
   allowedMethods,
   accountCategory,
+  accountRules,
 }: PaymentMethodWithAccountProps) => {
   const watchedMethod = Form.useWatch(methodName, form);
 
@@ -140,16 +143,17 @@ export const PaymentMethodWithAccount = ({
         accountType={resolvedAccountType}
         accountCategory={accountCategory}
         required={required}
-        rules={
-          required
+        rules={[
+          ...(required
             ? [
                 {
                   required: true,
                   message: `Please select ${accountLabel.toLowerCase()}`,
                 },
               ]
-            : undefined
-        }
+            : []),
+          ...(accountRules ?? []),
+        ]}
         xs={finalAccountXs}
         sm={finalAccountSm}
         md={finalAccountMd}

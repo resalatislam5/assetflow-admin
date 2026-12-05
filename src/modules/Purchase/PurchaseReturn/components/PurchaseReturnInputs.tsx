@@ -50,6 +50,7 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
     if (isBranch) return 'BRANCH';
     return 'WAREHOUSE';
   });
+  const [purchaseSearch, setPurchaseSearch] = useState('');
 
   useEffect(() => {
     if (watchedBranchId && !watchedWarehouseId && destinationType !== 'BRANCH') {
@@ -60,7 +61,7 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
   }, [watchedBranchId, watchedWarehouseId, destinationType]);
 
   const { data: purchaseListRes, isLoading: isPurchasesLoading } =
-    useGetPurchaseListQuery({ limit: 100 });
+    useGetPurchaseListQuery({ limit: 50, search: purchaseSearch || undefined });
   const { data: singlePurchaseRes, isFetching: isSinglePurchaseLoading } =
     useGetSinglePurchaseQuery(selectedPurchaseId || 0, {
       skip: !selectedPurchaseId,
@@ -135,6 +136,8 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
             purchase_item_id: it.id,
             product_id: it.product_id,
             variant_id: it.variant_id,
+            unit_id: it.unit_id,
+            unit_name: it.unit_name,
             quantity: 1,
             unit_cost: Number(it.unit_cost || it.purchase_price || 0),
             reason: '',
@@ -183,12 +186,8 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
               showSearch
               placeholder='Select purchase invoice'
               loading={isPurchasesLoading}
-              filterOption={(input, option) =>
-                (option?.label ?? '')
-                  .toString()
-                  .toLowerCase()
-                  .includes(input.toLowerCase())
-              }
+              filterOption={false}
+              onSearch={(val) => setPurchaseSearch(val)}
               options={
                 purchaseListRes?.data
                   ?.filter((p) => p.status === 'RECEIVED' || p.status === 'PARTIALLY_RECEIVED')
@@ -294,12 +293,18 @@ const PurchaseReturnInputs = ({ onFinish, loading, form }: Props) => {
                   (!hasVariants ||
                     Number(it.variant_id || 0) === Number(currentItem?.variant_id || 0)),
               );
+              const convFactor = Number(matchedInvoiceItem?.conversion_factor || 1) || 1;
+              const basePurchased = Number(
+                matchedInvoiceItem?.base_quantity && Number(matchedInvoiceItem.base_quantity) > 0
+                  ? matchedInvoiceItem.base_quantity
+                  : Number(matchedInvoiceItem?.quantity || 0) * convFactor,
+              );
+              const remainingBase = Math.max(
+                0,
+                basePurchased - Number(matchedInvoiceItem?.returned_quantity || 0),
+              );
               const maxReturnQty = matchedInvoiceItem
-                ? Math.max(
-                    0,
-                    Number(matchedInvoiceItem.quantity || 0) -
-                      Number(matchedInvoiceItem.returned_quantity || 0),
-                  )
+                ? Number((remainingBase / convFactor).toFixed(3))
                 : undefined;
               const lineTotal =
                 Number(currentItem?.quantity || 0) *

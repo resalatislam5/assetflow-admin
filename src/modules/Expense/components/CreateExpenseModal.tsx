@@ -1,10 +1,12 @@
-import { Button, Card, Col, Divider, Form, Row, Space, Typography } from 'antd';
+import { useState } from 'react';
+import { Button, Card, Col, Divider, Form, Row, Space, Typography, type UploadFile } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useForm } from 'antd/es/form/Form';
 import { useAppDispatch } from '../../../app/hooks/hooks';
 import { closeModal } from '../../../app/features/modalSlice';
 import {
+  FormFileUpload,
   FormInputDate,
   FormInputNumber,
   FormInputText,
@@ -16,10 +18,12 @@ import { useCreateExpenseMutation } from '../api/expenseEndpoints';
 import { numberWithComma } from '../../../common/utils/numberFormate';
 
 interface IExpenseFormValues {
-  voucher_no?: string;
+  payment_method?: string;
   account_id: number;
   expense_date: dayjs.Dayjs;
+  reference_no?: string;
   notes?: string;
+  receipt_image?: UploadFile[];
   items: Array<{
     head_id: number;
     amount: number;
@@ -31,6 +35,7 @@ const CreateExpenseModal = () => {
   const [form] = useForm<IExpenseFormValues>();
   const dispatch = useAppDispatch();
   const [createExpense, { isLoading }] = useCreateExpenseMutation();
+  const [fileList, setFileList] = useState<UploadFile[]>([]);
 
   const watchedItems = Form.useWatch('items', form) || [];
   const grandTotal = watchedItems.reduce(
@@ -43,21 +48,39 @@ const CreateExpenseModal = () => {
       ? dayjs(values.expense_date).format('YYYY-MM-DD')
       : dayjs().format('YYYY-MM-DD');
 
-    createExpense({
-      voucher_no: values.voucher_no || undefined,
-      account_id: Number(values.account_id),
-      expense_date: formattedDate,
-      notes: values.notes || undefined,
-      items: values.items.map((item) => ({
-        head_id: Number(item.head_id),
-        amount: Number(item.amount),
-        description: item.description || undefined,
-      })),
-    })
+    const formData = new FormData();
+    formData.append('account_id', String(values.account_id));
+    formData.append('expense_date', formattedDate);
+
+    if (values.reference_no?.trim()) {
+      formData.append('reference_no', values.reference_no.trim());
+    }
+
+    if (values.notes?.trim()) {
+      formData.append('notes', values.notes.trim());
+    }
+
+    formData.append(
+      'items',
+      JSON.stringify(
+        values.items.map((item) => ({
+          head_id: Number(item.head_id),
+          amount: Number(item.amount),
+          description: item.description?.trim() || undefined,
+        })),
+      ),
+    );
+
+    const receiptFile = fileList?.[0]?.originFileObj;
+    if (receiptFile) {
+      formData.append('receipt_image', receiptFile);
+    }
+
+    createExpense(formData)
       .unwrap()
       .then(() => {
         form.resetFields();
-        dispatch(closeModal());
+        setFileList([]);
       });
   };
 
@@ -72,21 +95,26 @@ const CreateExpenseModal = () => {
           items: [{ head_id: undefined, amount: undefined, description: '' }],
         }}
       >
-        <Row gutter={[12, 12]}>
-          <Col xs={24} sm={12}>
-            <FormInputText
-              label='Voucher No (Leave blank for auto-generate)'
-              name='voucher_no'
-              placeholder='e.g. EXP-000001'
-            />
-          </Col>
-          <Col xs={24} sm={12}>
-            <FormInputDate
-              label='Expense Date'
-              name='expense_date'
-              required
-            />
-          </Col>
+        <Row gutter={[12, 0]}>
+          <FormInputDate
+            label='Expense Date'
+            name='expense_date'
+            required
+            xs={24}
+            sm={12}
+            md={12}
+            lg={12}
+          />
+          <FormInputText
+            label='Reference No'
+            name='reference_no'
+            placeholder='External bill / invoice / receipt ref'
+            rules={[{ max: 150, message: 'Reference no must not exceed 150 characters' }]}
+            xs={24}
+            sm={12}
+            md={12}
+            lg={12}
+          />
           <PaymentMethodWithAccount
             form={form}
             methodName='payment_method'
@@ -103,51 +131,78 @@ const CreateExpenseModal = () => {
 
         <Divider style={{ margin: '12px 0' }}>Expense Items</Divider>
 
-        <Form.List name='items'>
-          {(fields, { add, remove }) => (
+        <Form.List
+          name='items'
+          rules={[
+            {
+              validator: async (_, items) => {
+                if (!items || items.length < 1) {
+                  return Promise.reject(new Error('At least one expense item is required'));
+                }
+              },
+            },
+          ]}
+        >
+          {(fields, { add, remove }, { errors }) => (
             <>
-              {fields.map(({ key, name, ...restField }) => (
-                <Row key={key} gutter={[8, 8]} align='middle' style={{ marginBottom: 8 }}>
-                  <Col xs={24} sm={10}>
-                    <SelectHead
-                      {...restField}
-                      name={[name, 'head_id']}
-                      label={fields.length === 1 ? 'Expense Head' : ''}
-                      required
-                      placeholder='Select head'
-                    />
-                  </Col>
-                  <Col xs={14} sm={6}>
-                    <FormInputNumber
-                      {...restField}
-                      name={[name, 'amount']}
-                      label={fields.length === 1 ? 'Amount' : ''}
-                      required
-                      placeholder='0.00'
-                      min={0.01}
-                      style={{ width: '100%' }}
-                    />
-                  </Col>
-                  <Col xs={8} sm={7}>
-                    <FormInputText
-                      {...restField}
-                      name={[name, 'description']}
-                      label={fields.length === 1 ? 'Item Note' : ''}
-                      placeholder='Note'
-                    />
-                  </Col>
-                  <Col xs={2} sm={1} style={{ textAlign: 'center' }}>
-                    {fields.length > 1 && (
+              {fields.map(({ key, name, ...restField }, index) => (
+                <Row key={key} gutter={[12, 0]} align='middle'>
+                  <SelectHead
+                    {...restField}
+                    name={[name, 'head_id']}
+                    label={index === 0 ? 'Expense Head' : ''}
+                    required
+                    placeholder='Select head'
+                    xs={24}
+                    sm={10}
+                    md={10}
+                    lg={10}
+                  />
+                  <FormInputNumber
+                    {...restField}
+                    name={[name, 'amount']}
+                    label={index === 0 ? 'Amount' : ''}
+                    required
+                    placeholder='0.00'
+                    min={0.01}
+                    precision={2}
+                    xs={24}
+                    sm={6}
+                    md={6}
+                    lg={6}
+                  />
+                  <FormInputText
+                    {...restField}
+                    name={[name, 'description']}
+                    label={index === 0 ? 'Item Note' : ''}
+                    placeholder='Note'
+                    rules={[{ max: 500, message: 'Item note max 500 chars' }]}
+                    xs={fields.length > 1 ? 21 : 24}
+                    sm={fields.length > 1 ? 7 : 8}
+                    md={fields.length > 1 ? 7 : 8}
+                    lg={fields.length > 1 ? 7 : 8}
+                  />
+                  {fields.length > 1 && (
+                    <Col
+                      xs={3}
+                      sm={1}
+                      style={{
+                        textAlign: 'center',
+                        marginTop: index === 0 ? 6 : -18,
+                      }}
+                    >
                       <Button
                         type='text'
                         danger
                         icon={<DeleteOutlined />}
                         onClick={() => remove(name)}
                       />
-                    )}
-                  </Col>
+                    </Col>
+                  )}
                 </Row>
               ))}
+
+              <Form.ErrorList errors={errors} />
 
               <Button
                 type='dashed'
@@ -162,15 +217,30 @@ const CreateExpenseModal = () => {
           )}
         </Form.List>
 
-        <Row style={{ marginTop: 16 }}>
-          <Col xs={24}>
-            <FormInputTextArea
-              label='Overall Notes'
-              name='notes'
-              placeholder='Add any general notes for this expense'
-              rows={2}
-            />
-          </Col>
+        <Row gutter={[12, 0]} style={{ marginTop: 12 }}>
+          <FormInputTextArea
+            label='Overall Notes'
+            name='notes'
+            placeholder='Add any general notes for this expense'
+            rows={4}
+            rules={[{ max: 1000, message: 'Notes must not exceed 1000 characters' }]}
+            xs={24}
+            sm={16}
+            md={16}
+            lg={16}
+          />
+          <FormFileUpload
+            label='Receipt Image'
+            name='receipt_image'
+            accept='image/*'
+            maxCount={1}
+            fileList={fileList}
+            setFileList={setFileList}
+            buttonText='Upload Receipt'
+            span={24}
+            md={8}
+            lg={8}
+          />
         </Row>
 
         <Divider style={{ margin: '12px 0' }} />

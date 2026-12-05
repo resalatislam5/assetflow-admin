@@ -20,6 +20,7 @@ import type { INavItem } from '../types/layoutTypes';
 import { navItems } from '../utils/navItems';
 import HeaderTime from './HeaderTime';
 import { imageUrl } from '../../common/utils/quarry';
+import { useGetAppConfigListQuery } from '../../modules/AppConfig/api/appConfigEndpoints';
 
 interface IMenuEntry {
   key?: React.Key;
@@ -90,6 +91,11 @@ const SideMenu = ({
   const { data, isLoading } = useCheckPermissionQuery();
 
   const { user } = useAppSelector((state) => state.auth);
+  const { data: appConfigRes } = useGetAppConfigListQuery();
+  const appConfig = appConfigRes?.data;
+  const brandFavicon = appConfig?.favicon || user?.favicon;
+  const brandLogo = appConfig?.logo || user?.logo;
+  const brandName = appConfig?.company_name || 'AssetFlow';
 
   const dispatch = useAppDispatch();
 
@@ -278,17 +284,17 @@ const SideMenu = ({
         {collapsed ? (
           <Link to='/' style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
             <img
-              src={user?.favicon ? imageUrl + user.favicon : '/logo-icon.png'}
+              src={brandFavicon ? imageUrl + brandFavicon : '/logo-icon.png'}
               style={{ width: 34, height: 34, objectFit: 'contain' }}
-              alt='AssetFlow Icon'
+              alt={`${brandName} Icon`}
             />
           </Link>
         ) : (
           <div style={{ padding: '4px 12px 6px' }}>
             <Link to='/' style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
               <img
-                src={user?.logo ? imageUrl + user.logo : '/logo-horizontal.png'}
-                alt='AssetFlow'
+                src={brandLogo ? imageUrl + brandLogo : '/logo-horizontal.png'}
+                alt={brandName}
                 style={{ maxHeight: 36, width: 'auto', maxWidth: '90%', objectFit: 'contain' }}
               />
             </Link>

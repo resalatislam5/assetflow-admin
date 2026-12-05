@@ -5,6 +5,7 @@ import type {
   ICreateSupplier,
   ISupplierList,
   ISupplierQuery,
+  IUpdateSupplier,
   IViewSupplier,
 } from '../types/supplierTypes';
 
@@ -33,7 +34,7 @@ const supplierEndpoints = api.injectEndpoints({
     }),
     updateSupplier: build.mutation<
       Response<{ id: number }>,
-      { body: ICreateSupplier; id: string | number }
+      { body: IUpdateSupplier; id: string | number }
     >({
       query: ({ body, id }) => ({
         url: `/admin/suppliers/${id}`,

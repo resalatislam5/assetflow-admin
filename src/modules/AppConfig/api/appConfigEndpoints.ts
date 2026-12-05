@@ -12,7 +12,7 @@ const appConfigEndpoints = api.injectEndpoints({
       providesTags: () => [CREATE_TAG('APP_CONFIG')],
     }),
 
-    updateAppConfig: build.mutation<Response<string>, FormData>({
+    updateAppConfig: build.mutation<Response<IAppConfig>, FormData>({
       query: (body) => ({
         url: '/admin/app-config',
         method: 'PUT',

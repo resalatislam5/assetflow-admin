@@ -8,6 +8,8 @@ export interface ICreateSupplier {
   status?: 'ACTIVE' | 'INACTIVE';
 }
 
+export type IUpdateSupplier = Omit<ICreateSupplier, 'opening_balance'>;
+
 export interface ISupplierList {
   id: number;
   name: string;
@@ -32,4 +34,5 @@ export type ISupplierQuery = Partial<{
   skip: number;
   search: string;
   status: 'ACTIVE' | 'INACTIVE';
+  balance_status: 'HAS_DUE' | 'ADVANCE' | 'SETTLED';
 }>;

@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { Card, Form } from 'antd';
-import { useAppDispatch } from '../../../../app/hooks/hooks';
-import { closeModal } from '../../../../app/features/modalSlice';
-import { sanitizeObjectValue } from '../../../../common/utils/sanitizeObjectValue';
-import { useUpdateWarehouseMutation } from '../api/warehouseEndpoints';
+import {
+  useGetSingleWarehouseQuery,
+  useUpdateWarehouseMutation,
+} from '../api/warehouseEndpoints';
 import type { ICreateWarehouse, IWarehouse } from '../types/warehouseTypes';
 import WarehouseInputs from './WarehouseInputs';
 
@@ -13,38 +13,44 @@ type Props = {
 
 const UpdateWarehouse = ({ record }: Props) => {
   const [form] = Form.useForm<ICreateWarehouse>();
-  const dispatch = useAppDispatch();
+  const { data: singleData, isFetching } = useGetSingleWarehouseQuery(
+    record.id,
+  );
   const [updateWarehouse, { isLoading }] = useUpdateWarehouseMutation();
+
+  const warehouse = singleData?.data ?? record;
 
   useEffect(() => {
     form.setFieldsValue({
-      name: record.name,
-      code: record.code,
-      branch_id: record.branch_id ?? undefined,
-      type: record.type,
-      allow_negative_stock: record.allow_negative_stock ?? false,
-      phone: record.phone,
-      email: record.email,
-      address: record.address,
-      is_active: record.is_active,
+      name: warehouse.name,
+      code: warehouse.code,
+      branch_id: warehouse.branch_id ?? undefined,
+      type: warehouse.type,
+      allow_negative_stock: warehouse.allow_negative_stock ?? false,
+      phone: warehouse.phone ?? undefined,
+      email: warehouse.email ?? undefined,
+      address: warehouse.address,
+      is_active: warehouse.is_active,
     });
-  }, [record, form]);
+  }, [warehouse, form]);
 
   const onFinish = async (values: ICreateWarehouse) => {
     const payload: ICreateWarehouse = {
-      ...values,
+      name: values.name.trim(),
+      code: values.code.trim().toUpperCase(),
       branch_id: values.branch_id ? Number(values.branch_id) : null,
+      type: values.type || 'OUTLET_STORE',
       allow_negative_stock: Boolean(values.allow_negative_stock),
+      phone: values.phone?.trim() || null,
+      email: values.email?.trim() || null,
+      address: values.address.trim(),
+      is_active: values.is_active,
     };
-    const sanitized = sanitizeObjectValue(payload) as ICreateWarehouse;
-    const res = await updateWarehouse({ id: record.id, body: sanitized });
-    if ('data' in res && res.data?.success) {
-      dispatch(closeModal());
-    }
+    await updateWarehouse({ id: record.id, body: payload });
   };
 
   return (
-    <Card size='small' className='modal-container'>
+    <Card size='small' className='modal-container' loading={isFetching}>
       <WarehouseInputs
         form={form}
         onFinish={onFinish}

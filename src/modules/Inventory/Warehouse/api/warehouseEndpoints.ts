@@ -5,7 +5,6 @@ import type {
   ICreateWarehouse,
   IWarehouse,
   IWarehouseQuery,
-  IWarehouseSelect,
 } from '../types/warehouseTypes';
 
 const warehouseEndpoints = api.injectEndpoints({
@@ -18,13 +17,6 @@ const warehouseEndpoints = api.injectEndpoints({
       providesTags: () => [CREATE_TAG('WAREHOUSE')],
     }),
 
-    getWarehouseSelect: build.query<Response<IWarehouseSelect[]>, void>({
-      query: () => ({
-        url: 'admin/warehouses/select',
-      }),
-      providesTags: () => [CREATE_TAG('WAREHOUSE')],
-    }),
-
     getSingleWarehouse: build.query<Response<IWarehouse>, string | number>({
       query: (id) => ({
         url: `admin/warehouses/${id}`,
@@ -32,7 +24,7 @@ const warehouseEndpoints = api.injectEndpoints({
       providesTags: () => [CREATE_TAG('WAREHOUSE')],
     }),
 
-    createWarehouse: build.mutation<Response<string>, ICreateWarehouse>({
+    createWarehouse: build.mutation<Response<{ id: number | string }>, ICreateWarehouse>({
       query: (body) => ({
         url: 'admin/warehouses',
         method: 'POST',
@@ -42,7 +34,7 @@ const warehouseEndpoints = api.injectEndpoints({
     }),
 
     updateWarehouse: build.mutation<
-      Response<string>,
+      Response<{ id: number | string }>,
       { id: string | number; body: ICreateWarehouse }
     >({
       query: ({ id, body }) => ({
@@ -53,7 +45,7 @@ const warehouseEndpoints = api.injectEndpoints({
       invalidatesTags: () => [CREATE_TAG('WAREHOUSE'), CREATE_TAG('STOCK')],
     }),
 
-    deleteWarehouse: build.mutation<Response<string>, string | number>({
+    deleteWarehouse: build.mutation<Response<{ id: number | string }>, string | number>({
       query: (id) => ({
         url: `admin/warehouses/${id}`,
         method: 'DELETE',
@@ -65,7 +57,6 @@ const warehouseEndpoints = api.injectEndpoints({
 
 export const {
   useGetWarehouseListQuery,
-  useGetWarehouseSelectQuery,
   useGetSingleWarehouseQuery,
   useCreateWarehouseMutation,
   useUpdateWarehouseMutation,

@@ -5,7 +5,6 @@ export const tags = [
   'BRANCH',
   'DASHBOARD',
   'ROLE',
-  'COUNTRY',
   'USER',
   'COURSE',
   'AGENT',

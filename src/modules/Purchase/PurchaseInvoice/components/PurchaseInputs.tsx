@@ -322,7 +322,6 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
             { label: 'Received', value: 'RECEIVED' },
             { label: 'Pending', value: 'PENDING' },
             { label: 'Ordered', value: 'ORDERED' },
-            { label: 'Partially Received', value: 'PARTIALLY_RECEIVED' },
             { label: 'Cancelled', value: 'CANCELLED' },
           ]}
         />
@@ -539,6 +538,12 @@ const PurchaseInputs = ({ onFinish, loading, form, editMode }: Props) => {
                           name={[name, 'batch_number']}
                           label='Batch Number'
                           placeholder='e.g. LOT-2026-A'
+                          rules={[
+                            {
+                              max: 100,
+                              message: 'Batch number cannot exceed 100 characters',
+                            },
+                          ]}
                           md={24}
                           lg={24}
                         />

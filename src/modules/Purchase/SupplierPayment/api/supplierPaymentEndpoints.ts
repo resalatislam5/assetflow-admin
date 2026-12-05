@@ -5,13 +5,14 @@ import type {
   ICreateSupplierPayment,
   ISupplierPaymentList,
   ISupplierPaymentQuery,
+  ISupplierPaymentSummary,
   IViewSupplierPayment,
 } from '../types/supplierPaymentTypes';
 
 const supplierPaymentEndpoints = api.injectEndpoints({
   endpoints: (build) => ({
     getSupplierPaymentList: build.query<
-      Response<ISupplierPaymentList[]>,
+      Response<ISupplierPaymentList[]> & { summary?: ISupplierPaymentSummary },
       ISupplierPaymentQuery
     >({
       query: (query) => ({

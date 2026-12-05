@@ -1,3 +1,5 @@
+import type { Response } from '../../../../common/types/common.type';
+
 export type TransactionType =
   | 'PURCHASE_RECEIVED'
   | 'PURCHASE_RETURN'
@@ -16,38 +18,57 @@ export type TransactionType =
 
 export interface IStockAdjustment {
   id: number;
-  stock_id: number;
-  branch_id?: number;
-  branch_name?: string;
-  warehouse_id: number;
-  warehouse_name: string;
-  product_id: number;
+  stock_id?: number;
+  batch_id?: number | null;
+  batch_number?: string | null;
+  branch_id?: number | null;
+  branch_name?: string | null;
+  branch_code?: string | null;
+  warehouse_id?: number | null;
+  warehouse_name?: string | null;
+  warehouse_code?: string | null;
+  product_id?: number;
   product_title: string;
   product_sku: string;
   product_image?: string;
-  variant_id?: number;
-  batch_id?: number;
-  batch_number?: string;
+  variant_id?: number | null;
+  variant_name?: string | null;
+  variant_sku?: string | null;
   transaction_type: TransactionType;
   quantity_change: number;
   previous_quantity: number;
   new_quantity: number;
-  reference_id?: string;
-  notes?: string;
-  created_by_user_id?: number;
-  created_by_user_name?: string;
+  reference_type?: string | null;
+  reference_id?: string | null;
+  notes?: string | null;
+  created_by?: number | null;
+  created_by_name?: string | null;
+  created_by_email?: string | null;
   created_at: string;
 }
 
+export interface IStockAdjustmentSummary {
+  total_added: number;
+  total_deducted: number;
+  net_variance: number;
+}
+
+export interface IStockAdjustmentListResponse
+  extends Response<IStockAdjustment[]> {
+  summary?: IStockAdjustmentSummary;
+}
+
 export interface ICreateStockAdjustmentPayload {
+  stock_id?: number;
   branch_id?: number;
   warehouse_id?: number;
   product_id: number;
   variant_id?: number;
   unit_id?: number;
   batch_id?: number;
-  transaction_type: 'MANUAL_ADJUSTMENT' | 'DAMAGED';
+  transaction_type: 'MANUAL_ADJUSTMENT' | 'DAMAGED' | 'EXPIRED';
   quantity_change: number;
+  safety_stock?: number;
   notes?: string;
 }
 
@@ -59,4 +80,6 @@ export interface IStockAdjustmentQuery {
   warehouse_id?: number | string;
   product_id?: number | string;
   transaction_type?: string;
+  start_date?: string;
+  end_date?: string;
 }

@@ -7,6 +7,7 @@ import {
   FormInputText,
   FormInputTextArea,
 } from '../../../../common/Form/FormIInput';
+import { SelectUser } from '../../../../common/SelectWithApi/Select';
 import type { ICreateBranch } from '../types/branchTypes';
 
 type Props = {
@@ -34,6 +35,12 @@ const BranchInputs = ({ onFinish, form, loading, editMode }: Props) => {
           placeholder='Enter branch name'
           required
           lg={12}
+          rules={[
+            {
+              max: 150,
+              message: 'Branch name must be at most 150 characters',
+            },
+          ]}
         />
 
         <FormInputText
@@ -42,6 +49,12 @@ const BranchInputs = ({ onFinish, form, loading, editMode }: Props) => {
           placeholder='e.g. BR-DHAKA-MAIN'
           required
           lg={12}
+          rules={[
+            {
+              max: 47,
+              message: 'Branch code must be at most 47 characters',
+            },
+          ]}
         />
 
         <FormInputMobile
@@ -49,6 +62,12 @@ const BranchInputs = ({ onFinish, form, loading, editMode }: Props) => {
           label='Phone Number'
           required={false}
           lg={12}
+          rules={[
+            {
+              max: 30,
+              message: 'Phone number must be at most 30 characters',
+            },
+          ]}
         />
 
         <FormInputEmail
@@ -57,6 +76,12 @@ const BranchInputs = ({ onFinish, form, loading, editMode }: Props) => {
           placeholder='e.g. branch@example.com'
           required={false}
           lg={12}
+          rules={[
+            {
+              max: 100,
+              message: 'Email address must be at most 100 characters',
+            },
+          ]}
         />
 
         <FormInputText
@@ -65,6 +90,49 @@ const BranchInputs = ({ onFinish, form, loading, editMode }: Props) => {
           placeholder='e.g. Dhaka'
           required={false}
           lg={12}
+          rules={[
+            {
+              max: 100,
+              message: 'City must be at most 100 characters',
+            },
+          ]}
+        />
+
+        <SelectUser
+          name='manager_id'
+          label='Branch Manager'
+          placeholder='Select branch manager'
+          required={false}
+          allowClear
+          lg={12}
+        />
+
+        <FormInputText
+          name='invoice_prefix'
+          label='Invoice Prefix'
+          placeholder='e.g. DHK-INV'
+          required={false}
+          lg={12}
+          rules={[
+            {
+              max: 30,
+              message: 'Invoice prefix must be at most 30 characters',
+            },
+          ]}
+        />
+
+        <FormInputText
+          name='tax_number'
+          label='Tax / BIN Number'
+          placeholder='e.g. BIN / VAT Registration No.'
+          required={false}
+          lg={12}
+          rules={[
+            {
+              max: 100,
+              message: 'Tax / BIN number must be at most 100 characters',
+            },
+          ]}
         />
 
         <FormInputSelect
@@ -97,7 +165,22 @@ const BranchInputs = ({ onFinish, form, loading, editMode }: Props) => {
           placeholder='Enter physical address of this branch'
           required
           lg={24}
-          rows={3}
+          rows={2}
+        />
+
+        <FormInputTextArea
+          name='receipt_footer'
+          label='POS Receipt Footer'
+          placeholder='Optional message printed at the bottom of branch receipts'
+          required={false}
+          lg={24}
+          rows={2}
+          rules={[
+            {
+              max: 500,
+              message: 'Receipt footer must be at most 500 characters',
+            },
+          ]}
         />
       </Row>
 

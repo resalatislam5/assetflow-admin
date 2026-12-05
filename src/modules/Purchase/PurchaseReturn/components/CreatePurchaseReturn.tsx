@@ -1,8 +1,6 @@
-import { Card, Form, message } from 'antd';
+import { Card, Form } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect } from 'react';
-import { useAppDispatch } from '../../../../app/hooks/hooks';
-import { closeModal } from '../../../../app/features/modalSlice';
 import { useCreatePurchaseReturnMutation } from '../api/purchaseReturnEndpoints';
 import { sanitizeObjectValue } from '../../../../common/utils/sanitizeObjectValue';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
@@ -11,7 +9,6 @@ import type { ICreatePurchaseReturn } from '../types/purchaseReturnTypes';
 
 const CreatePurchaseReturn = () => {
   const [form] = Form.useForm<ICreatePurchaseReturn>();
-  const dispatch = useAppDispatch();
   const { isBranch, selectedBranchId, isWarehouse, selectedWarehouseId } = useActiveLocation();
   const [createPurchaseReturn, { isLoading }] =
     useCreatePurchaseReturnMutation();
@@ -55,9 +52,7 @@ const CreatePurchaseReturn = () => {
     createPurchaseReturn(sanitized)
       .unwrap()
       .then(() => {
-        message.success('Purchase return created successfully');
         form.resetFields();
-        dispatch(closeModal());
       });
   };
 

@@ -1,5 +1,8 @@
 import {
   AlertOutlined,
+  BarcodeOutlined,
+  CalendarOutlined,
+  CheckSquareOutlined,
   CloseCircleOutlined,
   EyeOutlined,
   HomeOutlined,
@@ -13,6 +16,8 @@ import {
   Button,
   Card,
   Col,
+  Input,
+  type InputRef,
   Row,
   Select,
   Space,
@@ -20,8 +25,10 @@ import {
   Tag,
   Tooltip,
 } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import { openModal } from '../../../../app/features/modalSlice';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
+import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
 import { useQueryParams } from '../../../../common/hooks/useQueryParams';
 import AntTable from '../../../../common/Table/AntTable';
@@ -33,14 +40,31 @@ import {
   useGetStockListQuery,
 } from '../api/stockEndpoints';
 import AdjustStockModal from '../components/AdjustStockModal';
+import ExpiryBatchesModal from '../components/ExpiryBatchesModal';
+import OpeningStockModal from '../components/OpeningStockModal';
 import SetSafetyStockModal from '../components/SetSafetyStockModal';
+import StocktakeModal from '../components/StocktakeModal';
 import ViewStockHistory from '../components/ViewStockHistory';
 import type { IStock, IStockQuery } from '../types/stockTypes';
 
 const StockList = () => {
   const { can_create, can_update } = useCheckPermission('INVENTORY');
+  const { isBranch, isWarehouse } = useActiveLocation();
   const dispatch = useAppDispatch();
   const { query, setQuery } = useQueryParams<IStockQuery>();
+  const barcodeInputRef = useRef<InputRef>(null);
+  const [barcodeValue, setBarcodeValue] = useState('');
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F2') {
+        e.preventDefault();
+        barcodeInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const { data, isLoading, isFetching } = useGetStockListQuery(query);
   const { data: summaryData, isLoading: isSummaryLoading } = useGetInventorySummaryQuery();
@@ -60,6 +84,11 @@ const StockList = () => {
       stock_status: (value as 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK') || undefined,
       page: 1,
     });
+  };
+
+  const handleBarcodeSearch = (val: string) => {
+    const trimmed = val.trim();
+    setQuery({ search: trimmed || undefined, page: 1 });
   };
 
   return (
@@ -83,21 +112,41 @@ const StockList = () => {
       additionalFilter={
         <>
           <Col xs={24} sm={12} lg={4}>
-            <SelectBranch
-              standalone
-              placeholder='Filter by Branch'
-              value={query.branch_id ? Number(query.branch_id) : undefined}
-              onChange={handleBranchFilter}
+            <Input
+              ref={barcodeInputRef}
+              prefix={<BarcodeOutlined />}
+              placeholder='Scan Barcode / SKU (F2)'
+              value={barcodeValue}
+              allowClear
+              onChange={(e) => {
+                setBarcodeValue(e.target.value);
+                if (!e.target.value) {
+                  setQuery({ search: undefined, page: 1 });
+                }
+              }}
+              onPressEnter={() => handleBarcodeSearch(barcodeValue)}
             />
           </Col>
-          <Col xs={24} sm={12} lg={4}>
-            <SelectWarehouse
-              standalone
-              placeholder='Filter by Warehouse'
-              value={query.warehouse_id ? Number(query.warehouse_id) : undefined}
-              onChange={handleWarehouseFilter}
-            />
-          </Col>
+          {!isBranch && !isWarehouse && (
+            <Col xs={24} sm={12} lg={4}>
+              <SelectBranch
+                standalone
+                placeholder='Filter by Branch'
+                value={query.branch_id ? Number(query.branch_id) : undefined}
+                onChange={handleBranchFilter}
+              />
+            </Col>
+          )}
+          {!isWarehouse && (
+            <Col xs={24} sm={12} lg={4}>
+              <SelectWarehouse
+                standalone
+                placeholder='Filter by Warehouse'
+                value={query.warehouse_id ? Number(query.warehouse_id) : undefined}
+                onChange={handleWarehouseFilter}
+              />
+            </Col>
+          )}
           <Col xs={24} sm={12} lg={4}>
             <Select
               style={{ width: '100%' }}
@@ -112,24 +161,57 @@ const StockList = () => {
               ]}
             />
           </Col>
-          <Col xs={24} sm={12} lg={4}>
-            <Button
-              icon={<SettingOutlined />}
-              disabled={!can_update}
-              style={{ width: '100%' }}
-              onClick={() =>
-                dispatch(
-                  openModal({
-                    title: 'Set Warehouse Safety Stock',
-                    content: <SetSafetyStockModal />,
-                    open: true,
-                    width: 600,
-                  })
-                )
-              }
-            >
-              Set Safety Stock
-            </Button>
+          <Col xs={24} sm={24} lg={8}>
+            <Space wrap>
+              <Button
+                icon={<PlusOutlined />}
+                disabled={!can_create}
+                onClick={() =>
+                  dispatch(
+                    openModal({
+                      title: 'Opening Stock Balance',
+                      content: <OpeningStockModal />,
+                      open: true,
+                      width: 960,
+                    })
+                  )
+                }
+              >
+                Opening Stock
+              </Button>
+              <Button
+                icon={<CheckSquareOutlined />}
+                disabled={!can_create && !can_update}
+                onClick={() =>
+                  dispatch(
+                    openModal({
+                      title: 'Physical Stocktake Reconciliation',
+                      content: <StocktakeModal />,
+                      open: true,
+                      width: 1000,
+                    })
+                  )
+                }
+              >
+                Stocktake
+              </Button>
+              <Button
+                icon={<SettingOutlined />}
+                disabled={!can_update}
+                onClick={() =>
+                  dispatch(
+                    openModal({
+                      title: 'Set Warehouse Safety Stock',
+                      content: <SetSafetyStockModal />,
+                      open: true,
+                      width: 600,
+                    })
+                  )
+                }
+              >
+                Safety Stock
+              </Button>
+            </Space>
           </Col>
         </>
       }
@@ -151,7 +233,7 @@ const StockList = () => {
           </Card>
         </Col>
 
-        <Col xs={12} sm={8} md={5}>
+        <Col xs={12} sm={8} md={4}>
           <Card
             size='small'
             loading={isSummaryLoading}
@@ -167,7 +249,7 @@ const StockList = () => {
           </Card>
         </Col>
 
-        <Col xs={12} sm={8} md={5}>
+        <Col xs={12} sm={8} md={4}>
           <Card
             size='small'
             loading={isSummaryLoading}
@@ -175,7 +257,7 @@ const StockList = () => {
             style={{ background: '#fffbe6', borderColor: '#ffe58f', borderRadius: 8 }}
           >
             <Statistic
-              title={<span style={{ color: '#d46b08', fontSize: 13, fontWeight: 500 }}>Total Reserved Stock</span>}
+              title={<span style={{ color: '#d46b08', fontSize: 13, fontWeight: 500 }}>Reserved Stock</span>}
               value={summary?.totalReservedStock ?? 0}
               prefix={<SwapOutlined style={{ color: '#fa8c16', marginRight: 4 }} />}
               valueStyle={{ color: '#d46b08', fontWeight: 700, fontSize: 20 }}
@@ -183,7 +265,7 @@ const StockList = () => {
           </Card>
         </Col>
 
-        <Col xs={12} sm={8} md={5}>
+        <Col xs={12} sm={8} md={4}>
           <Card
             size='small'
             loading={isSummaryLoading}
@@ -199,7 +281,7 @@ const StockList = () => {
           </Card>
         </Col>
 
-        <Col xs={12} sm={8} md={5}>
+        <Col xs={12} sm={8} md={4}>
           <Card
             size='small'
             loading={isSummaryLoading}
@@ -211,6 +293,38 @@ const StockList = () => {
               value={summary?.outOfStockCount ?? 0}
               prefix={<CloseCircleOutlined style={{ color: '#f5222d', marginRight: 4 }} />}
               valueStyle={{ color: '#cf1322', fontWeight: 700, fontSize: 20 }}
+            />
+          </Card>
+        </Col>
+
+        <Col xs={12} sm={8} md={4}>
+          <Card
+            size='small'
+            hoverable
+            loading={isSummaryLoading}
+            bordered
+            style={{ background: '#fff0f6', borderColor: '#ffadd2', borderRadius: 8, cursor: 'pointer' }}
+            onClick={() =>
+              dispatch(
+                openModal({
+                  title: 'Batch Expiry & Near-Expiry Alerts',
+                  content: <ExpiryBatchesModal />,
+                  open: true,
+                  width: 900,
+                })
+              )
+            }
+          >
+            <Statistic
+              title={<span style={{ color: '#c41d7f', fontSize: 13, fontWeight: 500 }}>Expiry Alerts (30d)</span>}
+              value={(summary?.expiredBatchCount ?? 0) + (summary?.nearExpiryBatchCount ?? 0)}
+              prefix={<CalendarOutlined style={{ color: '#eb2f96', marginRight: 4 }} />}
+              suffix={
+                <span style={{ fontSize: 11, color: '#cf1322' }}>
+                  ({summary?.expiredBatchCount ?? 0} exp)
+                </span>
+              }
+              valueStyle={{ color: '#c41d7f', fontWeight: 700, fontSize: 20 }}
             />
           </Card>
         </Col>
@@ -288,9 +402,12 @@ const StockList = () => {
             align: 'center',
             render: (val: number, record) => {
               const count = Number(val || 0);
+              const available = Number(
+                record.available_quantity ?? count - Number(record.quantity_reserved || 0),
+              );
               let color = '#52c41a';
-              if (count <= 0) color = '#ff4d4f';
-              else if (count <= record.safety_stock) color = '#faad14';
+              if (available <= 0) color = '#ff4d4f';
+              else if (available <= record.safety_stock) color = '#faad14';
               const formatted = formatStockBreakdown(
                 count,
                 record.unit_code,

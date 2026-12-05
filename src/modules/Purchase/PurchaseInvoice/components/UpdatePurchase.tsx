@@ -23,15 +23,21 @@ const UpdatePurchase = ({ id }: Props) => {
   useEffect(() => {
     if (data?.data) {
       const p = data.data;
+      const editableStatus =
+        p.status === 'PENDING' ||
+        p.status === 'ORDERED' ||
+        p.status === 'RECEIVED' ||
+        p.status === 'CANCELLED'
+          ? p.status
+          : 'RECEIVED';
       form.setFieldsValue({
-        purchase_number: p.purchase_number,
         branch_id: p.branch_id,
         supplier_id: p.supplier_id,
         warehouse_id: p.warehouse_id,
         purchase_date: p.purchase_date ? (dayjs(p.purchase_date) as unknown as string) : undefined,
         discount_amount: p.discount_amount,
         shipping_cost: p.shipping_cost,
-        status: p.status,
+        status: editableStatus,
         notes: p.notes,
         items: p.items?.map((it) => ({
           product_id: it.product_id,

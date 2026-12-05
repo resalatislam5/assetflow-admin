@@ -5,6 +5,7 @@ import type {
   ICreateExpenseBody,
   IExpense,
   IExpenseQuery,
+  IExpenseSummary,
 } from '../types/expense.types';
 
 const expenseEndpoints = api.injectEndpoints({
@@ -16,13 +17,22 @@ const expenseEndpoints = api.injectEndpoints({
       }),
       providesTags: () => [CREATE_TAG('EXPENSE'), CREATE_TAG('EXPENSE_HISTORY')],
     }),
+    getExpenseSummary: build.query<Response<IExpenseSummary>, void>({
+      query: () => ({
+        url: '/admin/expenses/summary',
+      }),
+      providesTags: () => [CREATE_TAG('EXPENSE')],
+    }),
     getSingleExpense: build.query<Response<IExpense>, number | string>({
       query: (id) => ({
         url: `/admin/expenses/${id}`,
       }),
       providesTags: () => [CREATE_TAG('EXPENSE')],
     }),
-    createExpense: build.mutation<Response<{ id: number }>, ICreateExpenseBody>({
+    createExpense: build.mutation<
+      Response<{ id: number; expense_number: string; total_amount: number }>,
+      FormData | ICreateExpenseBody
+    >({
       query: (body) => ({
         url: '/admin/expenses',
         method: 'POST',
@@ -50,6 +60,7 @@ const expenseEndpoints = api.injectEndpoints({
 
 export const {
   useGetExpenseListQuery,
+  useGetExpenseSummaryQuery,
   useGetSingleExpenseQuery,
   useCreateExpenseMutation,
   useDeleteExpenseMutation,

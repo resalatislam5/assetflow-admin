@@ -1,7 +1,20 @@
-import { Select, Space, Tag } from 'antd';
+import { DownloadOutlined } from '@ant-design/icons';
+import {
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Row,
+  Select,
+  Space,
+  Statistic,
+  Tag,
+} from 'antd';
+import dayjs from 'dayjs';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import { openModal } from '../../../../app/features/modalSlice';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
+import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
 import { useQueryParams } from '../../../../common/hooks/useQueryParams';
 import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import AntTable from '../../../../common/Table/AntTable';
@@ -17,14 +30,26 @@ import {
   useDeleteSupplierPaymentMutation,
   useGetSupplierPaymentListQuery,
 } from '../api/supplierPaymentEndpoints';
-import type { ISupplierPaymentList } from '../types/supplierPaymentTypes';
+import type {
+  ISupplierPaymentList,
+  ISupplierPaymentQuery,
+} from '../types/supplierPaymentTypes';
 import CreateSupplierPayment from '../components/CreateSupplierPayment';
 import ViewSupplierPayment from '../components/ViewSupplierPayment';
 
+const escapeCsvValue = (value: unknown): string => {
+  const str = value === null || value === undefined ? '' : String(value);
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+};
+
 const SupplierPaymentList = () => {
   const { can_create, can_delete } = useCheckPermission('SUPPLIER_PAYMENT');
+  const { isBranch } = useActiveLocation();
   const dispatch = useAppDispatch();
-  const { query, setQuery } = useQueryParams();
+  const { query, setQuery } = useQueryParams<ISupplierPaymentQuery>();
   const { data, isLoading, isFetching } = useGetSupplierPaymentListQuery(query);
   const [deletePayment, { isLoading: isDeleting }] =
     useDeleteSupplierPaymentMutation();
@@ -43,6 +68,58 @@ const SupplierPaymentList = () => {
         return <Tag>{method || 'OTHER'}</Tag>;
     }
   };
+
+  const handleExportCsv = () => {
+    const rows = data?.data || [];
+    if (rows.length === 0) return;
+
+    const headers = [
+      'Voucher No',
+      'Payment Date',
+      'Supplier Name',
+      'Supplier Phone',
+      'Branch',
+      'Account Name',
+      'Account Type',
+      'Payment Method',
+      'Amount',
+      'Purchase Invoice',
+      'Reference',
+    ];
+
+    const csvLines = [
+      headers.map(escapeCsvValue).join(','),
+      ...rows.map((row) =>
+        [
+          row.payment_number,
+          row.payment_date ? dayjs(row.payment_date).format('YYYY-MM-DD') : '',
+          row.supplier_name,
+          row.supplier_phone || '',
+          row.branch_name || 'Central',
+          row.account_name,
+          row.account_type,
+          row.payment_method,
+          Number(row.amount || 0).toFixed(2),
+          row.purchase_number || '',
+          row.reference || '',
+        ]
+          .map(escapeCsvValue)
+          .join(','),
+      ),
+    ];
+
+    const blob = new Blob([csvLines.join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `supplier-payments-${dayjs().format('YYYY-MM-DD')}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const summary = data?.summary;
 
   return (
     <ContainerLayout
@@ -67,13 +144,15 @@ const SupplierPaymentList = () => {
             onChange={(val) => setQuery({ supplier_id: val, page: 1 })}
             style={{ width: 180 }}
           />
-          <SelectBranch
-            standalone
-            placeholder='Filter by Branch'
-            value={query.branch_id ? Number(query.branch_id) : undefined}
-            onChange={(val) => setQuery({ branch_id: val, page: 1 })}
-            style={{ width: 160 }}
-          />
+          {!isBranch && (
+            <SelectBranch
+              standalone
+              placeholder='Filter by Branch'
+              value={query.branch_id ? Number(query.branch_id) : undefined}
+              onChange={(val) => setQuery({ branch_id: val, page: 1 })}
+              style={{ width: 160 }}
+            />
+          )}
           <SelectAccount
             standalone
             placeholder='Filter by Account'
@@ -95,9 +174,54 @@ const SupplierPaymentList = () => {
               { label: 'Other', value: 'OTHER' },
             ]}
           />
+          <DatePicker.RangePicker
+            value={
+              query.from_date && query.to_date
+                ? [dayjs(query.from_date), dayjs(query.to_date)]
+                : null
+            }
+            onChange={(dates) =>
+              setQuery({
+                from_date: dates?.[0]
+                  ? dates[0].format('YYYY-MM-DD')
+                  : undefined,
+                to_date: dates?.[1] ? dates[1].format('YYYY-MM-DD') : undefined,
+                page: 1,
+              })
+            }
+          />
+          <Button
+            icon={<DownloadOutlined />}
+            onClick={handleExportCsv}
+            disabled={!data?.data?.length}
+          >
+            Export CSV
+          </Button>
         </Space>
       }
     >
+      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+        <Col xs={24} sm={12} md={8}>
+          <Card size='small'>
+            <Statistic
+              title='Total Disbursed Amount'
+              value={Number(summary?.total_amount || 0)}
+              precision={2}
+              prefix='৳'
+              valueStyle={{ color: '#cf1322', fontWeight: 700 }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={8}>
+          <Card size='small'>
+            <Statistic
+              title='Total Payment Vouchers'
+              value={Number(summary?.total_count ?? data?.total ?? 0)}
+              valueStyle={{ color: '#0958d9', fontWeight: 700 }}
+            />
+          </Card>
+        </Col>
+      </Row>
       <AntTable<ISupplierPaymentList>
         dataSource={data?.data}
         rowKey='id'

@@ -40,40 +40,13 @@ const balanceTransferEndpoints = api.injectEndpoints({
       providesTags: () => [CREATE_TAG('BALANCE_TRANSFER')],
     }),
     createBalanceTransfer: build.mutation<
-      Response<{ id: number }>,
+      Response<{ id: number; transfer_number: string }>,
       ICreateBalanceTransfer
     >({
       query: (body) => ({
         url: '/admin/balance-transfers',
         method: 'POST',
         body,
-      }),
-      invalidatesTags: () => [
-        CREATE_TAG('BALANCE_TRANSFER'),
-        CREATE_TAG('ACCOUNT'),
-      ],
-    }),
-    updateBalanceTransfer: build.mutation<
-      Response<{ id: number }>,
-      { body: Partial<ICreateBalanceTransfer>; id: number | string }
-    >({
-      query: ({ body, id }) => ({
-        url: `/admin/balance-transfers/${id}`,
-        method: 'PATCH',
-        body,
-      }),
-      invalidatesTags: () => [
-        CREATE_TAG('BALANCE_TRANSFER'),
-        CREATE_TAG('ACCOUNT'),
-      ],
-    }),
-    deleteBalanceTransfer: build.mutation<
-      Response<{ id: number }>,
-      number | string
-    >({
-      query: (id) => ({
-        url: `/admin/balance-transfers/${id}`,
-        method: 'DELETE',
       }),
       invalidatesTags: () => [
         CREATE_TAG('BALANCE_TRANSFER'),
@@ -87,7 +60,5 @@ export const {
   useCreateBalanceTransferMutation,
   useGetBalanceTransferListQuery,
   useGetBalanceTransferSummaryQuery,
-  useUpdateBalanceTransferMutation,
-  useDeleteBalanceTransferMutation,
   useGetSingleBalanceTransferQuery,
 } = balanceTransferEndpoints;

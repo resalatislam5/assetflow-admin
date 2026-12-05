@@ -39,9 +39,3 @@ export interface IWarehouseQuery {
   type?: TWarehouseType;
   is_active?: boolean | string;
 }
-
-export interface IWarehouseSelect {
-  id: number;
-  name: string;
-  code: string;
-}

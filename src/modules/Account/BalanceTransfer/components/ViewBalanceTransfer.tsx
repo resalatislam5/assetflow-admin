@@ -1,14 +1,16 @@
-import { Card, Descriptions, Divider, Flex, Tag, Typography } from 'antd';
-import { useParams } from 'react-router';
+import { Button, Card, Descriptions, Divider, Flex, Tag, Typography } from 'antd';
+import { PrinterOutlined } from '@ant-design/icons';
+import { useNavigate, useParams } from 'react-router';
+import { closeModal } from '../../../../app/features/modalSlice';
+import { useAppDispatch } from '../../../../app/hooks/hooks';
 import PrintHeader from '../../../../common/print/PrintHeader';
 import { dateAndTimeFormat, formatLabel } from '../../../../common/utils/helper.function';
 import A4PageContainer from '../../../../layout/components/A4PageContainer';
 import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import { useGetSingleBalanceTransferQuery } from '../api/balanceTransferEndpoints';
-import type { IBalanceTransferList } from '../types/balanceTransferTypes';
 
 type Props = {
-  record?: IBalanceTransferList;
+  id?: number | string;
 };
 
 const TwoItem = ({
@@ -26,14 +28,18 @@ const TwoItem = ({
   );
 };
 
-const ViewBalanceTransfer = ({ record: initialRecord }: Props) => {
-  const { id } = useParams();
+const ViewBalanceTransfer = ({ id: propId }: Props) => {
+  const { id: paramId } = useParams();
+  const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const transferId = propId ?? paramId;
+
   const { data, isLoading } = useGetSingleBalanceTransferQuery(
-    id as string,
-    { skip: !id || !!initialRecord },
+    transferId as string | number,
+    { skip: !transferId },
   );
 
-  const transfer = initialRecord || data?.data;
+  const transfer = data?.data;
 
   if (!transfer) {
     return (
@@ -65,11 +71,29 @@ const ViewBalanceTransfer = ({ record: initialRecord }: Props) => {
             label: 'From Account',
             children: `${transfer.from_account_name || 'N/A'} (${formatLabel(transfer.from_account_type || '')})`,
           },
+          ...(transfer.from_branch_name
+            ? [
+                {
+                  key: 'from_branch',
+                  label: 'From Branch',
+                  children: transfer.from_branch_name,
+                },
+              ]
+            : []),
           {
             key: 'to_account',
             label: 'To Account',
             children: `${transfer.to_account_name || 'N/A'} (${formatLabel(transfer.to_account_type || '')})`,
           },
+          ...(transfer.to_branch_name
+            ? [
+                {
+                  key: 'to_branch',
+                  label: 'To Branch',
+                  children: transfer.to_branch_name,
+                },
+              ]
+            : []),
           {
             key: 'amount',
             label: 'Transferred Amount',
@@ -118,10 +142,24 @@ const ViewBalanceTransfer = ({ record: initialRecord }: Props) => {
           },
         ]}
       />
+      {Boolean(propId) && (
+        <Flex justify='end' style={{ marginTop: 16 }}>
+          <Button
+            type='primary'
+            icon={<PrinterOutlined />}
+            onClick={() => {
+              dispatch(closeModal());
+              navigate(`/account/balance-transfer/${transfer.id}`);
+            }}
+          >
+            Print Voucher
+          </Button>
+        </Flex>
+      )}
     </Card>
   );
 
-  if (id && !initialRecord) {
+  if (paramId && !propId) {
     return (
       <ContainerLayout
         title='Balance Transfer View'

@@ -12,6 +12,7 @@ import { Button, Card, Col, Popconfirm, Row, Select, Space, Statistic, Tag, Tool
 import { openModal } from '../../../../app/features/modalSlice';
 import { useAppDispatch } from '../../../../app/hooks/hooks';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
+import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
 import { useQueryParams } from '../../../../common/hooks/useQueryParams';
 import { SelectBranch, SelectWarehouse } from '../../../../common/SelectWithApi';
 import AntTable from '../../../../common/Table/AntTable';
@@ -28,7 +29,9 @@ import ViewStockTransferModal from '../components/ViewStockTransferModal';
 import type { IStockTransfer, IStockTransferQuery, StockTransferStatus } from '../types/stockTransferTypes';
 
 const StockTransferList = () => {
-  const { can_create, can_update } = useCheckPermission('INVENTORY');
+  const { can_create, can_update } = useCheckPermission('STOCK_TRANSFER');
+  const { isAll, isBranch, isWarehouse, selectedBranchId, selectedWarehouseId } =
+    useActiveLocation();
   const dispatch = useAppDispatch();
   const { query, setQuery } = useQueryParams<IStockTransferQuery>();
 
@@ -39,17 +42,9 @@ const StockTransferList = () => {
   const transfers = data?.data || [];
   const totalTransfers = data?.total || transfers.length;
 
-  const inTransitCount = transfers.filter(
-    (t) => t.status === 'IN_TRANSIT' || t.status === 'SENT'
-  ).length;
-
-  const pendingCount = transfers.filter(
-    (t) => t.status === 'PENDING' || t.status === 'DRAFT'
-  ).length;
-
-  const receivedCount = transfers.filter(
-    (t) => t.status === 'RECEIVED' || t.status === 'PARTIALLY_RECEIVED'
-  ).length;
+  const inTransitCount = data?.summary?.in_transit ?? 0;
+  const pendingCount = data?.summary?.pending ?? 0;
+  const receivedCount = data?.summary?.received ?? 0;
 
   const getStatusTag = (status: StockTransferStatus) => {
     switch (status) {
@@ -100,6 +95,14 @@ const StockTransferList = () => {
             />
           </Col>
           <Col xs={24} sm={12} lg={4}>
+            <SelectBranch
+              standalone
+              placeholder='Destination Branch'
+              value={query.to_branch_id ? Number(query.to_branch_id) : undefined}
+              onChange={(val) => setQuery({ to_branch_id: val, page: 1 })}
+            />
+          </Col>
+          <Col xs={24} sm={12} lg={4}>
             <SelectWarehouse
               standalone
               placeholder='Origin Warehouse'
@@ -125,6 +128,7 @@ const StockTransferList = () => {
               options={[
                 { label: 'All Statuses', value: '' },
                 { label: 'Requested / Pending', value: 'PENDING' },
+                { label: 'Sent', value: 'SENT' },
                 { label: 'In Transit', value: 'IN_TRANSIT' },
                 { label: 'Received', value: 'RECEIVED' },
                 { label: 'Partially Received', value: 'PARTIALLY_RECEIVED' },
@@ -217,9 +221,13 @@ const StockTransferList = () => {
             key: 'from',
             render: (_, record) => (
               <div>
-                <strong>{record.from_warehouse_name}</strong>
+                <strong>
+                  {record.from_branch_name
+                    ? `Branch: ${record.from_branch_name}`
+                    : record.from_warehouse_name}
+                </strong>
                 <div style={{ fontSize: 11, color: '#999' }}>
-                  {record.from_branch_name ? `Branch: ${record.from_branch_name}` : 'Central Godown'}
+                  {record.from_branch_name ? record.from_warehouse_name : 'Central Warehouse'}
                 </div>
               </div>
             ),
@@ -229,9 +237,13 @@ const StockTransferList = () => {
             key: 'to',
             render: (_, record) => (
               <div>
-                <strong>{record.to_warehouse_name}</strong>
+                <strong>
+                  {record.to_branch_name
+                    ? `Branch: ${record.to_branch_name}`
+                    : record.to_warehouse_name}
+                </strong>
                 <div style={{ fontSize: 11, color: '#999' }}>
-                  {record.to_branch_name ? `Branch: ${record.to_branch_name}` : 'Central Godown'}
+                  {record.to_branch_name ? record.to_warehouse_name : 'Central Warehouse'}
                 </div>
               </div>
             ),
@@ -279,8 +291,23 @@ const StockTransferList = () => {
             align: 'center',
             render: (_, record) => {
               const isPending = record.status === 'PENDING' || record.status === 'DRAFT';
-              const isInTransit = record.status === 'IN_TRANSIT' || record.status === 'SENT';
-              const canCancel = record.status !== 'RECEIVED' && record.status !== 'PARTIALLY_RECEIVED' && record.status !== 'CANCELLED';
+              const isReceivable =
+                record.status === 'IN_TRANSIT' ||
+                record.status === 'SENT' ||
+                record.status === 'PARTIALLY_RECEIVED';
+              const canCancel =
+                record.status !== 'RECEIVED' &&
+                record.status !== 'PARTIALLY_RECEIVED' &&
+                record.status !== 'CANCELLED';
+
+              const isSourceLocation =
+                isAll ||
+                (isBranch && Number(record.from_branch_id) === Number(selectedBranchId)) ||
+                (isWarehouse && Number(record.from_warehouse_id) === Number(selectedWarehouseId));
+              const isDestLocation =
+                isAll ||
+                (isBranch && Number(record.to_branch_id) === Number(selectedBranchId)) ||
+                (isWarehouse && Number(record.to_warehouse_id) === Number(selectedWarehouseId));
 
               return (
                 <Space size='small'>
@@ -301,7 +328,7 @@ const StockTransferList = () => {
                     />
                   </Tooltip>
 
-                  {isPending && can_update && (
+                  {isPending && can_update && isSourceLocation && (
                     <Tooltip title='Dispatch Transfer'>
                       <Popconfirm
                         title='Dispatch stock transfer into transit?'
@@ -316,7 +343,7 @@ const StockTransferList = () => {
                     </Tooltip>
                   )}
 
-                  {isInTransit && can_update && (
+                  {isReceivable && can_update && isDestLocation && (
                     <Tooltip title='Receive Goods'>
                       <Button
                         size='small'
@@ -337,7 +364,7 @@ const StockTransferList = () => {
                     </Tooltip>
                   )}
 
-                  {canCancel && can_update && (
+                  {canCancel && can_update && (isPending ? isSourceLocation || isDestLocation : isSourceLocation) && (
                     <Tooltip title='Cancel Transfer'>
                       <Popconfirm
                         title='Cancel this transfer and restore stock?'

@@ -1,8 +1,6 @@
-import { Alert, Card, Form, Input, InputNumber, Space, Table, Typography } from 'antd';
+import { Alert, Card, Form, Input, InputNumber, Space, Table, Tag, Typography } from 'antd';
 import { useForm } from 'antd/es/form/Form';
 import { useEffect } from 'react';
-import { closeModal } from '../../../../app/features/modalSlice';
-import { useAppDispatch } from '../../../../app/hooks/hooks';
 import FromSubmit from '../../../../common/Button/FromSubmit';
 import { useGetSingleStockTransferQuery, useReceiveStockTransferMutation } from '../api/stockTransferEndpoints';
 import type { IStockTransfer, IStockTransferItem } from '../types/stockTransferTypes';
@@ -23,7 +21,6 @@ type Props = {
 
 const ReceiveStockTransferModal = ({ record }: Props) => {
   const [form] = useForm<IReceiveFormValues>();
-  const dispatch = useAppDispatch();
   const { data, isLoading: isFetchingTransfer } = useGetSingleStockTransferQuery(record.id);
   const [receiveTransfer, { isLoading }] = useReceiveStockTransferMutation();
 
@@ -33,10 +30,15 @@ const ReceiveStockTransferModal = ({ record }: Props) => {
   useEffect(() => {
     if (items.length > 0) {
       form.setFieldsValue({
-        items: items.map((item) => ({
-          item_id: item.id,
-          quantity_received: Number(item.quantity_sent),
-        })),
+        items: items.map((item) => {
+          const remaining = Number(
+            Math.max(0, Number(item.quantity_sent) - Number(item.quantity_received || 0)).toFixed(3),
+          );
+          return {
+            item_id: item.id,
+            quantity_received: remaining,
+          };
+        }),
       });
     }
   }, [form, items]);
@@ -55,7 +57,6 @@ const ReceiveStockTransferModal = ({ record }: Props) => {
 
     if ('data' in res && res.data?.success) {
       form.resetFields();
-      dispatch(closeModal());
     }
   };
 
@@ -90,47 +91,67 @@ const ReceiveStockTransferModal = ({ record }: Props) => {
                 <div>
                   <strong>{title}</strong>
                   {item.variant_name && <span style={{ color: '#1677ff' }}> ({item.variant_name})</span>}
+                  {item.batch_number && (
+                    <Tag color='purple' style={{ marginLeft: 6 }}>
+                      Batch: {item.batch_number}
+                    </Tag>
+                  )}
                   <div style={{ fontSize: 11, color: '#999' }}>SKU: {item.product_sku}</div>
                 </div>
               ),
             },
             {
-              title: 'Dispatched Qty',
+              title: 'Dispatched',
               dataIndex: 'quantity_sent',
               key: 'quantity_sent',
-              width: 120,
+              width: 100,
               align: 'center',
               render: (qty: number) => <Text strong>{qty}</Text>,
             },
             {
-              title: 'Quantity Received',
-              key: 'quantity_received',
-              width: 180,
+              title: 'Already Recv',
+              dataIndex: 'quantity_received',
+              key: 'already_received',
+              width: 110,
               align: 'center',
-              render: (_, item, index) => (
-                <Space>
-                  <Form.Item
-                    name={['items', index, 'item_id']}
-                    initialValue={item.id}
-                    hidden
-                  >
-                    <Input />
-                  </Form.Item>
-                  <Form.Item
-                    name={['items', index, 'quantity_received']}
-                    initialValue={item.quantity_sent}
-                    rules={[{ required: true, message: 'Required' }]}
-                    style={{ marginBottom: 0 }}
-                  >
-                    <InputNumber
-                      min={0}
-                      max={item.quantity_sent}
-                      precision={0}
-                      style={{ width: 120 }}
-                    />
-                  </Form.Item>
-                </Space>
-              ),
+              render: (qty: number) => <Text type='secondary'>{Number(qty || 0)}</Text>,
+            },
+            {
+              title: 'Receive Now',
+              key: 'quantity_received',
+              width: 160,
+              align: 'center',
+              render: (_, item, index) => {
+                const remaining = Number(
+                  Math.max(0, Number(item.quantity_sent) - Number(item.quantity_received || 0)).toFixed(3),
+                );
+                return (
+                  <Space>
+                    <Form.Item
+                      name={['items', index, 'item_id']}
+                      initialValue={item.id}
+                      hidden
+                    >
+                      <Input />
+                    </Form.Item>
+                    <Form.Item
+                      name={['items', index, 'quantity_received']}
+                      initialValue={remaining}
+                      rules={[{ required: true, message: 'Required' }]}
+                      style={{ marginBottom: 0 }}
+                    >
+                      <InputNumber
+                        min={0}
+                        max={remaining}
+                        step={1}
+                        precision={3}
+                        disabled={remaining <= 0}
+                        style={{ width: 120 }}
+                      />
+                    </Form.Item>
+                  </Space>
+                );
+              },
             },
           ]}
         />
@@ -138,10 +159,12 @@ const ReceiveStockTransferModal = ({ record }: Props) => {
         <Form.Item
           name='notes'
           label='Receipt Notes / Discrepancy Reason'
+          rules={[{ max: 1000, message: 'Notes cannot exceed 1000 characters' }]}
           style={{ marginTop: 16 }}
         >
           <Input.TextArea
             rows={2}
+            maxLength={1000}
             placeholder='Log any damaged goods, broken boxes, or missing items observed upon physical unloading'
           />
         </Form.Item>

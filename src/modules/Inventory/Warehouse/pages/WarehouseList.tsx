@@ -5,6 +5,7 @@ import DeleteButton from '../../../../common/Button/DeleteButton';
 import EditButton from '../../../../common/Button/EditButton';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
 import { useQueryParams } from '../../../../common/hooks/useQueryParams';
+import { useGetBranchSelectQuery } from '../../../../common/SelectWithApi';
 import AntTable from '../../../../common/Table/AntTable';
 import ContainerLayout from '../../../../layout/components/ContainerLayout';
 import {
@@ -21,11 +22,12 @@ import type {
 
 const WarehouseList = () => {
   const { can_create, can_delete, can_update } =
-    useCheckPermission('INVENTORY');
+    useCheckPermission('WAREHOUSE');
   const dispatch = useAppDispatch();
   const { query, setQuery } = useQueryParams<IWarehouseQuery>();
 
   const { data, isLoading, isFetching } = useGetWarehouseListQuery(query);
+  const { data: branchData } = useGetBranchSelectQuery();
   const [deleteWarehouse, { isLoading: isDeleting }] =
     useDeleteWarehouseMutation();
 
@@ -38,6 +40,10 @@ const WarehouseList = () => {
 
   const handleTypeFilter = (value?: TWarehouseType) => {
     setQuery({ type: value || undefined, page: 1 });
+  };
+
+  const handleBranchFilter = (value?: number) => {
+    setQuery({ branch_id: value || undefined, page: 1 });
   };
 
   return (
@@ -89,6 +95,21 @@ const WarehouseList = () => {
                 { label: 'CENTRAL_WAREHOUSE', value: 'CENTRAL_WAREHOUSE' },
                 { label: 'VIRTUAL', value: 'VIRTUAL' },
               ]}
+            />
+          </Col>
+          <Col xs={24} sm={8} lg={4}>
+            <Select
+              style={{ width: '100%' }}
+              placeholder='Filter by Branch'
+              allowClear
+              showSearch
+              optionFilterProp='label'
+              value={query.branch_id ? Number(query.branch_id) : undefined}
+              onChange={handleBranchFilter}
+              options={(branchData?.data || []).map((b) => ({
+                label: `${b.name} (${b.code})`,
+                value: b.id,
+              }))}
             />
           </Col>
         </>

@@ -33,6 +33,10 @@ export interface IPurchaseReturnItem {
   variant_id?: number;
   variant_name?: string;
   variant_sku?: string;
+  unit_id?: number;
+  unit_name?: string;
+  conversion_factor?: number;
+  base_quantity?: number;
   quantity: number;
   unit_cost: number;
   total_cost: number;
@@ -83,4 +87,6 @@ export type IPurchaseReturnQuery = Partial<{
   supplier_id: number | string;
   purchase_id: number | string;
   status: 'PENDING' | 'APPROVED' | 'COMPLETED' | 'CANCELLED';
+  from_date: string;
+  to_date: string;
 }>;
