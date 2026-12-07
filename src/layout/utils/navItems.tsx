@@ -118,6 +118,13 @@ export const navItems: INavItem[] = [
         name: 'INVOICE',
       },
       {
+        key: '/invoices/quotations',
+        to: '/invoices/quotations',
+        label: 'Quotations',
+        icon: 'solar:document-text-bold-duotone',
+        name: 'QUOTATION',
+      },
+      {
         key: '/invoices/money-receipts',
         to: '/invoices/money-receipts',
         label: 'Money Receipts',
@@ -281,6 +288,13 @@ export const navItems: INavItem[] = [
         label: 'Balance Adjustment List',
         icon: 'ic:twotone-list',
         name: 'BALANCE_ADJUSTMENT',
+      },
+      {
+        key: '/account/cash-drawers',
+        to: '/account/cash-drawers',
+        label: 'Cash Drawer',
+        icon: 'ic:twotone-list',
+        name: 'CASH_DRAWER',
       },
     ],
   },

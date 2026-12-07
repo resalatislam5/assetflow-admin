@@ -51,6 +51,7 @@ const balanceTransferEndpoints = api.injectEndpoints({
       invalidatesTags: () => [
         CREATE_TAG('BALANCE_TRANSFER'),
         CREATE_TAG('ACCOUNT'),
+        CREATE_TAG('CASH_DRAWER'),
       ],
     }),
   }),

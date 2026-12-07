@@ -1,11 +1,12 @@
 import {
   CheckCircleOutlined,
+  CopyOutlined,
   DownloadOutlined,
   PrinterOutlined,
   PushpinOutlined,
   UploadOutlined,
 } from '@ant-design/icons';
-import { Button, Col, Dropdown, Select, Space, Tag } from 'antd';
+import { Button, Col, Dropdown, Select, Space, Tag, Tooltip } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import * as XLSX from 'xlsx-js-style';
@@ -525,12 +526,23 @@ const ProductList = () => {
           {
             title: 'Action',
             key: 'action',
-            width: 185,
+            width: 220,
             render: (_, record) => (
               <Space>
                 <ViewButton
                   onClick={() => navigate(`/catalog/products/view/${record.id}`)}
                 />
+                {can_create && (
+                  <Tooltip title='Duplicate Product'>
+                    <Button
+                      size='small'
+                      icon={<CopyOutlined />}
+                      onClick={() =>
+                        navigate(`/catalog/products/create?duplicateFrom=${record.id}`)
+                      }
+                    />
+                  </Tooltip>
+                )}
                 <Button
                   size='small'
                   icon={<PrinterOutlined />}

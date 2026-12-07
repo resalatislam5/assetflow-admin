@@ -283,6 +283,22 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
           <span>Paid:</span>
           <span>{currencySymbol}{Number(order.paid_amount || 0).toFixed(2)}</span>
         </div>
+        {order.payments && order.payments.length > 0 && (
+          <div style={{ marginTop: 4, paddingLeft: 6, borderLeft: '2px solid #ccc' }}>
+            {order.payments.map((payment, idx) => (
+              <div
+                key={`${payment.receipt_number}-${idx}`}
+                style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#333' }}
+              >
+                <span>
+                  {payment.payment_type.replace(/_/g, ' ')}
+                  {payment.reference ? ` (Ref: ${payment.reference})` : ''}:
+                </span>
+                <span>{currencySymbol}{Number(payment.applied_amount || 0).toFixed(2)}</span>
+              </div>
+            ))}
+          </div>
+        )}
         {Number(order.due_amount || 0) > 0 && (
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 'bold', color: '#cf1322' }}>
             <span>Due:</span>

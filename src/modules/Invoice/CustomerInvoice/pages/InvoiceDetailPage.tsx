@@ -261,6 +261,21 @@ const OrderDetailPage = () => {
                 <Tag>Auto-assigned</Tag>
               )}
             </p>
+            {order.quotation_id && (
+              <p>
+                <strong>Source Quotation:</strong>{' '}
+                <Button
+                  type='link'
+                  size='small'
+                  style={{ padding: 0, height: 'auto' }}
+                  onClick={() =>
+                    navigate(`/invoices/quotations/${order.quotation_id}`)
+                  }
+                >
+                  {order.quotation_number || `QT-${order.quotation_id}`}
+                </Button>
+              </p>
+            )}
             <p>
               <strong>Account Type:</strong>{' '}
               {order.customer_id ? (

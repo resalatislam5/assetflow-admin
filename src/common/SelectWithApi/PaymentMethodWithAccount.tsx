@@ -12,6 +12,7 @@ export type ExtendedPaymentMethodType =
 
 export interface PaymentMethodWithAccountProps {
   form?: FormInstance;
+  formPathPrefix?: (string | number)[];
   methodName?: string | (string | number)[];
   methodLabel?: string;
   accountName?: string | (string | number)[];
@@ -56,6 +57,7 @@ const EXTENDED_PAYMENT_METHODS: {
 
 export const PaymentMethodWithAccount = ({
   form,
+  formPathPrefix,
   methodName = 'payment_method',
   methodLabel = 'Payment Type',
   accountName = 'payment_account_id',
@@ -79,7 +81,15 @@ export const PaymentMethodWithAccount = ({
   accountCategory,
   accountRules,
 }: PaymentMethodWithAccountProps) => {
-  const watchedMethod = Form.useWatch(methodName, form);
+  const toFullPath = (
+    name: string | (string | number)[],
+  ): string | (string | number)[] => {
+    if (!formPathPrefix || formPathPrefix.length === 0) return name;
+    return [...formPathPrefix, ...(Array.isArray(name) ? name : [name])];
+  };
+  const watchedMethodPath = toFullPath(methodName);
+  const fullAccountPath = toFullPath(accountName);
+  const watchedMethod = Form.useWatch(watchedMethodPath, form);
 
   const baseMethods = includeExtendedMethods
     ? EXTENDED_PAYMENT_METHODS
@@ -127,7 +137,7 @@ export const PaymentMethodWithAccount = ({
         options={filteredMethodOptions}
         onChange={() => {
           if (form) {
-            form.setFieldValue(accountName, undefined);
+            form.setFieldValue(fullAccountPath, undefined);
           }
         }}
         xs={finalMethodXs}

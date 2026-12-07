@@ -22,6 +22,8 @@ export interface IAppConfig {
   auto_print_receipt?: boolean;
   show_logo_on_receipt?: boolean;
   allow_negative_stock?: boolean;
+  require_open_cash_drawer?: boolean;
+  blind_cash_drawer_close?: boolean;
   fiscal_year_start_month?: number;
   date_format?: string;
   timezone?: string;
@@ -46,6 +48,8 @@ export interface ICreateAppConfig {
   auto_print_receipt?: boolean;
   show_logo_on_receipt?: boolean;
   allow_negative_stock?: boolean;
+  require_open_cash_drawer?: boolean;
+  blind_cash_drawer_close?: boolean;
   fiscal_year_start_month?: number;
   date_format?: string;
   timezone?: string;

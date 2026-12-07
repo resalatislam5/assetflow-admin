@@ -78,6 +78,8 @@ export const tags = [
   'PAYMENT',
   'REFUND',
   'PROMOTION',
+  'CASH_DRAWER',
+  'QUOTATION',
 ] as const;
 
 type tagTypes = (typeof tags)[number];

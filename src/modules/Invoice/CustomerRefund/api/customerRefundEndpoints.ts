@@ -68,6 +68,7 @@ const customerRefundEndpoints = api.injectEndpoints({
         CREATE_TAG('ORDER_RETURN'),
         CREATE_TAG('CUSTOMER'),
         CREATE_TAG('ACCOUNT'),
+        CREATE_TAG('CASH_DRAWER'),
       ],
     }),
     updateCustomerRefundStatus: build.mutation<
@@ -88,6 +89,7 @@ const customerRefundEndpoints = api.injectEndpoints({
         CREATE_TAG('ORDER_RETURN'),
         CREATE_TAG('CUSTOMER'),
         CREATE_TAG('ACCOUNT'),
+        CREATE_TAG('CASH_DRAWER'),
       ],
     }),
     deleteCustomerRefund: build.mutation<Response<string>, string | number>({
@@ -104,6 +106,7 @@ const customerRefundEndpoints = api.injectEndpoints({
         CREATE_TAG('ORDER_RETURN'),
         CREATE_TAG('CUSTOMER'),
         CREATE_TAG('ACCOUNT'),
+        CREATE_TAG('CASH_DRAWER'),
       ],
     }),
   }),

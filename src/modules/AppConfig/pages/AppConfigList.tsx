@@ -173,6 +173,8 @@ const AppConfigList = () => {
         auto_print_receipt: c.auto_print_receipt ?? false,
         show_logo_on_receipt: c.show_logo_on_receipt ?? true,
         allow_negative_stock: c.allow_negative_stock ?? false,
+        require_open_cash_drawer: c.require_open_cash_drawer ?? false,
+        blind_cash_drawer_close: c.blind_cash_drawer_close ?? false,
         fiscal_year_start_month: c.fiscal_year_start_month ?? 7,
         date_format: c.date_format || 'YYYY-MM-DD',
         timezone: c.timezone || 'Asia/Dhaka',
@@ -364,6 +366,24 @@ const AppConfigList = () => {
                 <Form.Item
                   name='allow_negative_stock'
                   label='Allow Negative Stock on Sales'
+                  valuePropName='checked'
+                >
+                  <Switch />
+                </Form.Item>
+              </Col>
+              <Col xs={24} lg={8}>
+                <Form.Item
+                  name='require_open_cash_drawer'
+                  label='Require Open Cash Drawer for POS Cash Sales'
+                  valuePropName='checked'
+                >
+                  <Switch />
+                </Form.Item>
+              </Col>
+              <Col xs={24} lg={8}>
+                <Form.Item
+                  name='blind_cash_drawer_close'
+                  label='Blind Cash Drawer Close (Hide Expected Cash)'
                   valuePropName='checked'
                 >
                   <Switch />

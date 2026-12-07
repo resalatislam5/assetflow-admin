@@ -737,6 +737,19 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
     }
   };
 
+  const handleGeneratePrimaryBarcode = () => {
+    const base12 = `20${String(Date.now()).slice(-7)}${String(
+      Math.floor(100 + Math.random() * 900),
+    )}`;
+    let sum = 0;
+    for (let i = 0; i < 12; i += 1) {
+      const digit = Number(base12[i]);
+      sum += i % 2 === 0 ? digit : digit * 3;
+    }
+    const checkDigit = (10 - (sum % 10)) % 10;
+    form.setFieldsValue({ barcode: `${base12}${checkDigit}` });
+  };
+
   const handleUpdateVariantAttribute = (
     variantIndex: number,
     attrName: string,
@@ -923,6 +936,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             label='Purchase Price (৳)'
             placeholder='0.00'
             min={0}
+            precision={2}
             xs={24}
             sm={12}
             md={12}
@@ -934,6 +948,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             placeholder='0.00'
             required
             min={0}
+            precision={2}
             xs={24}
             sm={12}
             md={12}
@@ -944,6 +959,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             label='MRP (৳)'
             placeholder='0.00'
             min={0}
+            precision={2}
             xs={24}
             sm={12}
             md={12}
@@ -954,6 +970,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             label='Wholesale Price (৳)'
             placeholder='0.00'
             min={0}
+            precision={2}
             xs={24}
             sm={12}
             md={12}
@@ -964,6 +981,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             label='Min Selling Price (৳)'
             placeholder='0.00'
             min={0}
+            precision={2}
             xs={24}
             sm={12}
             md={12}
@@ -974,6 +992,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             label='Special / Sale Price (৳)'
             placeholder='0.00'
             min={0}
+            precision={2}
             xs={24}
             sm={12}
             md={12}
@@ -1019,6 +1038,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             placeholder='0.00'
             min={0}
             max={100}
+            precision={2}
             xs={24}
             sm={12}
             md={12}
@@ -1117,16 +1137,28 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             md={12}
             lg={6}
           />
-          <FormInputText
-            name='barcode'
-            label='Primary Barcode / UPC'
-            placeholder='Enter barcode'
-            rules={[{ max: 100, message: 'Barcode must be 100 characters or less' }]}
-            xs={24}
-            sm={12}
-            md={12}
-            lg={6}
-          />
+          <Col xs={24} sm={12} md={12} lg={6}>
+            <Form.Item
+              name='barcode'
+              label='Primary Barcode / UPC'
+              rules={[{ max: 100, message: 'Barcode must be 100 characters or less' }]}
+            >
+              <Input
+                placeholder='Enter barcode'
+                allowClear
+                addonAfter={
+                  <Button
+                    type='link'
+                    size='small'
+                    style={{ padding: 0, height: 'auto' }}
+                    onClick={handleGeneratePrimaryBarcode}
+                  >
+                    Generate
+                  </Button>
+                }
+              />
+            </Form.Item>
+          </Col>
         </Row>
       </Card>
 
@@ -1188,6 +1220,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                     >
                       <InputNumber
                         min={0.01}
+                        precision={2}
                         placeholder='Qty'
                         style={{ width: '100%' }}
                       />
@@ -1474,6 +1507,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                             {...restField}
                             name={[name, 'barcode']}
                             label='Pack Barcode'
+                            rules={[{ max: 100, message: 'Max 100 characters' }]}
                             style={{ marginBottom: 4 }}
                           >
                             <Input placeholder='Optional pack barcode' />
@@ -1761,6 +1795,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                       >
                         <InputNumber
                           min={0.001}
+                          precision={3}
                           placeholder='Qty'
                           style={{ width: '100%' }}
                         />
@@ -2522,6 +2557,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                             >
                               <InputNumber
                                 min={0}
+                                precision={2}
                                 placeholder='0.00'
                                 style={{ width: '100%' }}
                                 prefix='৳'
@@ -2543,6 +2579,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                             >
                               <InputNumber
                                 min={0}
+                                precision={2}
                                 placeholder='0.00'
                                 style={{ width: '100%' }}
                                 prefix='৳'
@@ -2558,6 +2595,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                             >
                               <InputNumber
                                 min={0}
+                                precision={2}
                                 placeholder='0.00'
                                 style={{ width: '100%' }}
                                 prefix='৳'
@@ -2573,6 +2611,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                             >
                               <InputNumber
                                 min={0}
+                                precision={2}
                                 placeholder='0.00'
                                 style={{ width: '100%' }}
                                 prefix='৳'
@@ -2588,6 +2627,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                             >
                               <InputNumber
                                 min={0}
+                                precision={2}
                                 placeholder='0.00'
                                 style={{ width: '100%' }}
                                 prefix='৳'
@@ -2603,6 +2643,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                             >
                               <InputNumber
                                 min={0}
+                                precision={2}
                                 placeholder='0.00'
                                 style={{ width: '100%' }}
                                 prefix='৳'

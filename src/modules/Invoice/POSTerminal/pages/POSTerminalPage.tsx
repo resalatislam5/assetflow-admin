@@ -7,10 +7,14 @@ import {
   EyeOutlined,
   GlobalOutlined,
   HistoryOutlined,
+  LockOutlined,
   MinusOutlined,
   PauseCircleOutlined,
   PlusOutlined,
+  PrinterOutlined,
   ShoppingCartOutlined,
+  SwapOutlined,
+  UnlockOutlined,
 } from '@ant-design/icons';
 import {
   Badge,
@@ -36,6 +40,7 @@ import {
 } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
+import useCheckPermission from '../../../../common/hooks/useCheckPermission';
 import {
   SelectCustomer,
   TreeSelectCategory,
@@ -58,6 +63,11 @@ import POSPaymentModal from '../components/POSPaymentModal';
 import POSThermalReceiptModal from '../components/POSThermalReceiptModal';
 import POSVariantPickerModal from '../components/POSVariantPickerModal';
 import POSQuickCustomerModal from '../components/POSQuickCustomerModal';
+import { useGetActiveCashDrawerQuery } from '../../../Account/CashDrawer/api/cashDrawerEndpoints';
+import OpenCashDrawerModal from '../../../Account/CashDrawer/components/OpenCashDrawerModal';
+import CashDrawerMovementModal from '../../../Account/CashDrawer/components/CashDrawerMovementModal';
+import CloseCashDrawerModal from '../../../Account/CashDrawer/components/CloseCashDrawerModal';
+import PrintCashDrawerReport from '../../../Account/CashDrawer/components/PrintCashDrawerReport';
 import type {
   IHeldPOSBill,
   IPOSCartItem,
@@ -102,6 +112,20 @@ const loadHeldBills = (): IHeldPOSBill[] => {
 const POSTerminalPage = () => {
   const { isBranch, isWarehouse, locationName, selectedBranchId } =
     useActiveLocation();
+  const {
+    can_read: canReadDrawer,
+    can_create: canCreateDrawer,
+    can_update: canUpdateDrawer,
+  } = useCheckPermission('CASH_DRAWER');
+
+  const { data: activeDrawerData } = useGetActiveCashDrawerQuery(undefined, {
+    skip: !canReadDrawer || isWarehouse,
+  });
+  const activeDrawer = activeDrawerData?.data ?? null;
+  const [openDrawerModal, setOpenDrawerModal] = useState(false);
+  const [movementDrawerModal, setMovementDrawerModal] = useState(false);
+  const [closeDrawerModal, setCloseDrawerModal] = useState(false);
+  const [xReportModal, setXReportModal] = useState(false);
 
   const [search, setSearch] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<number | undefined>(
@@ -1080,6 +1104,74 @@ const POSTerminalPage = () => {
                   </Tag>
                 )}
               </Col>
+              {canReadDrawer && !isWarehouse && (
+                <Col flex='none'>
+                  {activeDrawer ? (
+                    <Space size={6}>
+                      <Tag
+                        color='green'
+                        style={{
+                          padding: '6px 12px',
+                          fontSize: 13,
+                          borderRadius: 6,
+                          fontWeight: 500,
+                          marginRight: 0,
+                        }}
+                      >
+                        <UnlockOutlined style={{ marginRight: 6 }} />
+                        Drawer Open: ৳{Number(activeDrawer.expected_cash || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </Tag>
+                      <Tooltip title='X-Report (Mid-Shift)'>
+                        <Button
+                          size='middle'
+                          icon={<PrinterOutlined />}
+                          onClick={() => setXReportModal(true)}
+                        >
+                          X-Report
+                        </Button>
+                      </Tooltip>
+                      {canUpdateDrawer && (
+                        <>
+                          <Tooltip title='Cash In / Out'>
+                            <Button
+                              size='middle'
+                              icon={<SwapOutlined />}
+                              onClick={() => setMovementDrawerModal(true)}
+                            />
+                          </Tooltip>
+                          <Tooltip title='Close Cash Drawer'>
+                            <Button
+                              size='middle'
+                              danger
+                              icon={<LockOutlined />}
+                              onClick={() => setCloseDrawerModal(true)}
+                            >
+                              Close
+                            </Button>
+                          </Tooltip>
+                        </>
+                      )}
+                    </Space>
+                  ) : (
+                    canCreateDrawer &&
+                    (isBranch ? (
+                      <Button
+                        type='default'
+                        icon={<UnlockOutlined />}
+                        onClick={() => setOpenDrawerModal(true)}
+                      >
+                        Open Drawer
+                      </Button>
+                    ) : (
+                      <Tooltip title='Select a specific Branch in the top navbar to open a cash drawer'>
+                        <Button type='default' icon={<UnlockOutlined />} disabled>
+                          Open Drawer
+                        </Button>
+                      </Tooltip>
+                    ))
+                  )}
+                </Col>
+              )}
             </Row>
           </Card>
 
@@ -1959,6 +2051,30 @@ const POSTerminalPage = () => {
         open={receiptModalOpen}
         onClose={() => setReceiptModalOpen(false)}
         order={completedOrder}
+      />
+
+      <OpenCashDrawerModal
+        open={openDrawerModal}
+        onClose={() => setOpenDrawerModal(false)}
+      />
+
+      <CashDrawerMovementModal
+        open={movementDrawerModal}
+        sessionId={activeDrawer?.id ?? null}
+        sessionNumber={activeDrawer?.session_number}
+        onClose={() => setMovementDrawerModal(false)}
+      />
+
+      <CloseCashDrawerModal
+        open={closeDrawerModal}
+        sessionId={activeDrawer?.id ?? null}
+        onClose={() => setCloseDrawerModal(false)}
+      />
+
+      <PrintCashDrawerReport
+        open={xReportModal}
+        session={activeDrawer}
+        onClose={() => setXReportModal(false)}
       />
     </div>
   );

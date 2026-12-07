@@ -105,6 +105,8 @@ export interface IOrder {
   id: number | string;
   order_number: string;
   invoice_number?: string;
+  quotation_id?: number;
+  quotation_number?: string;
   customer_id: number | string;
   branch_id?: number | string;
   branch_name?: string;

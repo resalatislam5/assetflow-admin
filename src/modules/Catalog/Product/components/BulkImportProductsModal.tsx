@@ -69,6 +69,38 @@ const BulkImportProductsModal = () => {
             rowErrors.push('Title exceeds 255 chars');
           }
 
+          const sku = r.sku ? String(r.sku).trim() : undefined;
+          if (sku && sku.length > 100) {
+            rowErrors.push('SKU exceeds 100 chars');
+          }
+
+          const barcode = r.barcode ? String(r.barcode).trim() : undefined;
+          if (barcode && barcode.length > 100) {
+            rowErrors.push('Barcode exceeds 100 chars');
+          }
+
+          const shortCode = r.short_code ? String(r.short_code).trim() : undefined;
+          if (shortCode && shortCode.length > 50) {
+            rowErrors.push('Short code exceeds 50 chars');
+          }
+
+          const categoryName = r.category_name
+            ? String(r.category_name).trim()
+            : undefined;
+          if (categoryName && categoryName.length > 150) {
+            rowErrors.push('Category name exceeds 150 chars');
+          }
+
+          const brandName = r.brand_name ? String(r.brand_name).trim() : undefined;
+          if (brandName && brandName.length > 150) {
+            rowErrors.push('Brand name exceeds 150 chars');
+          }
+
+          const unitCode = r.unit_code ? String(r.unit_code).trim() : undefined;
+          if (unitCode && unitCode.length > 50) {
+            rowErrors.push('Unit code exceeds 50 chars');
+          }
+
           const rawType = r.product_type
             ? String(r.product_type).trim().toUpperCase()
             : 'STANDARD';

@@ -1,6 +1,7 @@
 import {
   AppstoreOutlined,
   BarcodeOutlined,
+  CopyOutlined,
   DollarOutlined,
   EditOutlined,
   FileTextOutlined,
@@ -67,7 +68,9 @@ const sanitizeRichHtml = (html: string): string => {
       const val = attr.value.trim().toLowerCase();
       if (
         name.startsWith('on') ||
-        ((name === 'href' || name === 'src') && val.startsWith('javascript:'))
+        name === 'formaction' ||
+        ((name === 'href' || name === 'src') &&
+          (val.startsWith('javascript:') || val.startsWith('data:')))
       ) {
         el.removeAttribute(attr.name);
       }
@@ -80,7 +83,7 @@ const ViewProduct = ({ id }: Props) => {
   const { token } = theme.useToken();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const { can_update } = useCheckPermission('PRODUCT');
+  const { can_create, can_update } = useCheckPermission('PRODUCT');
   const { data, isLoading } = useGetSingleProductQuery(id);
   const { data: attributeData } = useGetAttributeSelectQuery(undefined, {
     skip: !data?.data?.variants?.length,
@@ -285,6 +288,16 @@ const ViewProduct = ({ id }: Props) => {
             >
               Print Barcode
             </Button>
+            {can_create && (
+              <Button
+                icon={<CopyOutlined />}
+                onClick={() =>
+                  navigate(`/catalog/products/create?duplicateFrom=${product.id}`)
+                }
+              >
+                Duplicate
+              </Button>
+            )}
             {can_update && (
               <Button
                 type='primary'

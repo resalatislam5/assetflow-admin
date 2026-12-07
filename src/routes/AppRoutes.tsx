@@ -7,6 +7,7 @@ import ViewBalanceTransfer from '../modules/Account/BalanceTransfer/components/V
 import BalanceTransferList from '../modules/Account/BalanceTransfer/pages/BalanceTransferList';
 import BalanceAdjustmentList from '../modules/Account/BalanceAdjustment/pages/BalanceAdjustmentList';
 import ViewBalanceAdjustment from '../modules/Account/BalanceAdjustment/components/ViewBalanceAdjustment';
+import CashDrawerList from '../modules/Account/CashDrawer/pages/CashDrawerList';
 import RoleList from '../modules/Administration/Role/pages/RoleList';
 import UserList from '../modules/Administration/User/pages/UserList';
 import BranchList from '../modules/Inventory/Branch/pages/BranchList';
@@ -62,6 +63,10 @@ import InvoiceList from '../modules/Invoice/CustomerInvoice/pages/InvoiceList';
 import CreateInvoicePage from '../modules/Invoice/CustomerInvoice/pages/CreateInvoicePage';
 import UpdateInvoicePage from '../modules/Invoice/CustomerInvoice/pages/UpdateInvoicePage';
 import InvoiceDetailPage from '../modules/Invoice/CustomerInvoice/pages/InvoiceDetailPage';
+import QuotationList from '../modules/Invoice/Quotation/pages/QuotationList';
+import CreateQuotationPage from '../modules/Invoice/Quotation/pages/CreateQuotationPage';
+import UpdateQuotationPage from '../modules/Invoice/Quotation/pages/UpdateQuotationPage';
+import QuotationDetailPage from '../modules/Invoice/Quotation/pages/QuotationDetailPage';
 import POSTerminalPage from '../modules/Invoice/POSTerminal/pages/POSTerminalPage';
 import InvoiceReturnList from '../modules/Invoice/InvoiceReturn/pages/InvoiceReturnList';
 import MoneyReceiptList from '../modules/Invoice/MoneyReceipt/pages/MoneyReceiptList';
@@ -149,6 +154,12 @@ export const AppRoutes: IAppRoutes[] = [
     path: '/account/balance-adjustment/:id',
     element: <ViewBalanceAdjustment />,
     name: 'BALANCE_ADJUSTMENT',
+    isGuarded: true,
+  },
+  {
+    path: '/account/cash-drawers',
+    element: <CashDrawerList />,
+    name: 'CASH_DRAWER',
     isGuarded: true,
   },
   {
@@ -683,6 +694,30 @@ export const AppRoutes: IAppRoutes[] = [
     path: '/report/supplier-ledger',
     element: <SupplierLedgerReport />,
     name: 'SUPPLIER_LEDGER_REPORT',
+    isGuarded: true,
+  },
+  {
+    path: '/invoices/quotations',
+    element: <QuotationList />,
+    name: 'QUOTATION',
+    isGuarded: true,
+  },
+  {
+    path: '/invoices/quotations/create',
+    element: <CreateQuotationPage />,
+    name: 'QUOTATION',
+    isGuarded: true,
+  },
+  {
+    path: '/invoices/quotations/:id',
+    element: <QuotationDetailPage />,
+    name: 'QUOTATION',
+    isGuarded: true,
+  },
+  {
+    path: '/invoices/quotations/:id/edit',
+    element: <UpdateQuotationPage />,
+    name: 'QUOTATION',
     isGuarded: true,
   },
 ];

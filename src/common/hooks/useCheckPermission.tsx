@@ -70,6 +70,8 @@ export type permissionTags =
   | 'REFUND'
   | 'PROMOTION'
   | 'POS_SALE'
+  | 'CASH_DRAWER'
+  | 'QUOTATION'
   | 'PROFILE';
 
 const DEFAULT_PERMISSION = {

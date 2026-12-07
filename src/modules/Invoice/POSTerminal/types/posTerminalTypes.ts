@@ -44,15 +44,39 @@ export interface IHeldPOSBill {
   tax_amount: number;
 }
 
-export type POSPaymentMethod = 'CASH' | 'BANK' | 'MOBILE_BANKING';
+export type POSPaymentMethod =
+  | 'CASH'
+  | 'BANK'
+  | 'MOBILE_BANKING'
+  | 'CARD'
+  | 'CHEQUE'
+  | 'OTHER';
+
+export interface IPOSPaymentSplitPayload {
+  payment_type: POSPaymentMethod;
+  account_id: number;
+  amount: number;
+  reference?: string;
+}
+
+export interface IPOSCompletedPayment {
+  receipt_number: string;
+  payment_type: POSPaymentMethod;
+  account_id: number;
+  account_name?: string;
+  tendered_amount: number;
+  applied_amount: number;
+  reference?: string;
+}
 
 export interface ICreatePOSInvoicePayload {
   customer_id?: number;
   branch_id?: number;
   warehouse_id?: number;
   account_id?: number;
-  payment_method: POSPaymentMethod;
-  payment_type?: 'CASH' | 'BANK' | 'MOBILE_BANKING' | 'CARD' | 'CHEQUE' | 'OTHER';
+  payment_method?: POSPaymentMethod | 'SPLIT';
+  payment_type?: POSPaymentMethod;
+  payments?: IPOSPaymentSplitPayload[];
   subtotal_amount?: number;
   shipping_amount?: number;
   discount_amount?: number;
@@ -138,6 +162,7 @@ export interface IPOSCompletedOrder {
   due_amount?: number;
   change_amount: number;
   payment_method: string;
+  payments?: IPOSCompletedPayment[];
   created_at: string;
   customer_name?: string;
   customer_phone?: string;

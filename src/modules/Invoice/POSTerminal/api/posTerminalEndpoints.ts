@@ -48,6 +48,7 @@ const posTerminalEndpoints = api.injectEndpoints({
         CREATE_TAG('STOCK'),
         CREATE_TAG('PRODUCT'),
         CREATE_TAG('ACCOUNT'),
+        CREATE_TAG('CASH_DRAWER'),
       ],
     }),
 

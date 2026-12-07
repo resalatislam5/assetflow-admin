@@ -42,6 +42,7 @@ const expenseEndpoints = api.injectEndpoints({
         CREATE_TAG('EXPENSE'),
         CREATE_TAG('EXPENSE_HISTORY'),
         CREATE_TAG('ACCOUNT'),
+        CREATE_TAG('CASH_DRAWER'),
       ],
     }),
     deleteExpense: build.mutation<Response<void>, number | string>({
@@ -53,6 +54,7 @@ const expenseEndpoints = api.injectEndpoints({
         CREATE_TAG('EXPENSE'),
         CREATE_TAG('EXPENSE_HISTORY'),
         CREATE_TAG('ACCOUNT'),
+        CREATE_TAG('CASH_DRAWER'),
       ],
     }),
   }),
