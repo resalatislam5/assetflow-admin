@@ -61,7 +61,6 @@ export const tags = [
   'LOYALTY_POINT',
   'SUPPORT_TICKET',
   'OFFER',
-  'CUSTOMER_AUDIT_LOG',
   'STOCK_ADJUST',
   'EXPENSE',
   'ORDER_REPORT',
@@ -80,6 +79,7 @@ export const tags = [
   'PROMOTION',
   'CASH_DRAWER',
   'QUOTATION',
+  'PRODUCT_PROFIT_LOSS_REPORT',
 ] as const;
 
 type tagTypes = (typeof tags)[number];

@@ -38,6 +38,7 @@ interface Props<T extends object = Record<string, unknown>> {
   options?: {
     showSearch?: boolean;
     showDateRange?: boolean;
+    dateRequired?: boolean;
     showExcel?: boolean;
     showPrint?: boolean;
     defaultMonth?: boolean;
@@ -67,6 +68,7 @@ function ReportContainer<T extends object = Record<string, unknown>>({
   const {
     showSearch = false,
     showDateRange = true,
+    dateRequired = true,
     showExcel = true,
     showPrint = true,
     defaultMonth = false,
@@ -161,7 +163,7 @@ function ReportContainer<T extends object = Record<string, unknown>>({
             )}
             {showDateRange && (
               <Col xs={24} sm={8} lg={6}>
-                <Form.Item label={'Date'} required layout='vertical'>
+                <Form.Item label={'Date'} required={dateRequired} layout='vertical'>
                   <DatePicker.RangePicker
                     onChange={(e) =>
                       setQuery({

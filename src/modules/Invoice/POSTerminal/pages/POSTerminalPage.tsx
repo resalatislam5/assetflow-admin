@@ -17,6 +17,7 @@ import {
   UnlockOutlined,
 } from '@ant-design/icons';
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -41,6 +42,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useActiveLocation } from '../../../../common/hooks/useActiveLocation';
 import useCheckPermission from '../../../../common/hooks/useCheckPermission';
+import { imageUrl } from '../../../../common/utils/quarry';
 import {
   SelectCustomer,
   TreeSelectCategory,
@@ -89,6 +91,9 @@ interface ICostRow {
 
 const HELD_BILLS_STORAGE_KEY = 'assetflow_pos_held_bills';
 
+const resolveProductImageUrl = (src: string): string =>
+  /^https?:\/\//i.test(src) ? src : `${imageUrl}${src.replace(/^\/+/, '')}`;
+
 const loadHeldBills = (): IHeldPOSBill[] => {
   try {
     const raw = localStorage.getItem(HELD_BILLS_STORAGE_KEY);
@@ -112,6 +117,7 @@ const loadHeldBills = (): IHeldPOSBill[] => {
 const POSTerminalPage = () => {
   const { isBranch, isWarehouse, locationName, selectedBranchId } =
     useActiveLocation();
+  const isSelectionBlocked = !isBranch;
   const {
     can_read: canReadDrawer,
     can_create: canCreateDrawer,
@@ -175,6 +181,23 @@ const POSTerminalPage = () => {
       void err;
     }
   }, [heldBills]);
+
+  const [prevSelectionBlocked, setPrevSelectionBlocked] = useState<boolean>(
+    isSelectionBlocked,
+  );
+
+  if (isSelectionBlocked !== prevSelectionBlocked) {
+    setPrevSelectionBlocked(isSelectionBlocked);
+    if (isSelectionBlocked) {
+      setCartItems([]);
+      setDiscountValue(0);
+      setDiscountType('FIXED');
+      setTaxAmount(0);
+      setSelectedCustomerId(undefined);
+      setVariantModalProduct(null);
+      setPaymentModalOpen(false);
+    }
+  }
 
   const handleOpenCostModal = useCallback(
     async (e: React.MouseEvent, productId: number | string) => {
@@ -385,6 +408,12 @@ const POSTerminalPage = () => {
 
   const handleProductClick = useCallback(
     async (product: IProductList, preferredUnitId?: number) => {
+      if (isSelectionBlocked) {
+        message.warning(
+          'Please select a specific Branch in the top navbar before selecting products.',
+        );
+        return;
+      }
       const isNonStockCheckProduct =
         product.product_type === 'SERVICE' || product.product_type === 'COMBO';
       const stock = isNonStockCheckProduct
@@ -456,10 +485,16 @@ const POSTerminalPage = () => {
         image_url: product.primary_image,
       });
     },
-    [addResolvedItemToCart, triggerProductDetails],
+    [addResolvedItemToCart, isSelectionBlocked, triggerProductDetails],
   );
 
   const handleSelectVariant = (variant: IProductVariant) => {
+    if (isSelectionBlocked) {
+      message.warning(
+        'Please select a specific Branch in the top navbar before selecting products.',
+      );
+      return;
+    }
     if (!variantModalProduct) return;
     const isNonStockCheckProduct =
       variantModalProduct.product_type === 'SERVICE' ||
@@ -520,6 +555,12 @@ const POSTerminalPage = () => {
   const handleBarcodeSubmit = async (barcode: string) => {
     const trimmed = barcode.trim();
     if (!trimmed) return;
+    if (isSelectionBlocked) {
+      message.warning(
+        'Please select a specific Branch in the top navbar before adding products.',
+      );
+      return;
+    }
 
     try {
       const lookupRes = await triggerBarcodeLookup(trimmed).unwrap();
@@ -959,6 +1000,12 @@ const POSTerminalPage = () => {
   };
 
   const handleRestoreHeldBill = (bill: IHeldPOSBill) => {
+    if (isSelectionBlocked) {
+      message.warning(
+        'Please select a specific Branch in the top navbar before restoring a held bill.',
+      );
+      return;
+    }
     if (cartItems.length > 0) {
       message.warning('Clear or hold the current cart before restoring a held bill');
       return;
@@ -978,23 +1025,49 @@ const POSTerminalPage = () => {
   };
 
   const subtotal = useMemo(() => {
-    return cartItems.reduce(
-      (sum, item) => sum + item.quantity * item.unit_price,
-      0,
+    return Number(
+      cartItems
+        .reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+        .toFixed(2),
     );
   }, [cartItems]);
+
+  const lineDiscountAmount = useMemo(() => {
+    return Number(
+      cartItems
+        .reduce(
+          (sum, item) =>
+            sum +
+            Math.min(
+              Number(item.discount_amount || 0),
+              Number(item.quantity) * Number(item.unit_price),
+            ),
+          0,
+        )
+        .toFixed(2),
+    );
+  }, [cartItems]);
+
+  const maxGlobalDiscount = useMemo(() => {
+    return Math.max(0, Number((subtotal - lineDiscountAmount).toFixed(2)));
+  }, [subtotal, lineDiscountAmount]);
 
   const discountAmount = useMemo(() => {
     if (discountType === 'PERCENT') {
       const pct = Math.min(100, Math.max(0, discountValue));
-      return Number(((subtotal * pct) / 100).toFixed(2));
+      return Number(((maxGlobalDiscount * pct) / 100).toFixed(2));
     }
-    return Math.min(subtotal, Math.max(0, discountValue));
-  }, [subtotal, discountType, discountValue]);
+    return Math.min(maxGlobalDiscount, Math.max(0, discountValue));
+  }, [maxGlobalDiscount, discountType, discountValue]);
 
   const grandTotal = useMemo(() => {
-    return Math.max(0, subtotal - discountAmount + taxAmount);
-  }, [subtotal, discountAmount, taxAmount]);
+    return Math.max(
+      0,
+      Number(
+        (subtotal - lineDiscountAmount - discountAmount + taxAmount).toFixed(2),
+      ),
+    );
+  }, [subtotal, lineDiscountAmount, discountAmount, taxAmount]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1003,6 +1076,12 @@ const POSTerminalPage = () => {
         barcodeInputRef.current?.focus();
       } else if (e.key === 'F4') {
         e.preventDefault();
+        if (isSelectionBlocked) {
+          message.warning(
+            'Please select a specific Branch in the top navbar before checkout.',
+          );
+          return;
+        }
         if (cartItems.length > 0) {
           setPaymentModalOpen(true);
         } else {
@@ -1018,7 +1097,7 @@ const POSTerminalPage = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [cartItems.length]);
+  }, [cartItems.length, isSelectionBlocked]);
 
   const handleCheckoutSuccess = (order: IPOSCompletedOrder) => {
     setCompletedOrder(order);
@@ -1181,6 +1260,18 @@ const POSTerminalPage = () => {
             style={{ borderRadius: 8, minHeight: 520 }}
             styles={{ body: { padding: 12 } }}
           >
+            {isSelectionBlocked && (
+              <Alert
+                type='warning'
+                showIcon
+                message={
+                  isWarehouse
+                    ? 'Warehouse view is active. POS sales are only available for Branches. Please select a specific Branch from the top navbar to select products and process sales.'
+                    : 'Global view is active. Please select a specific Branch from the top navbar to select products and process sales.'
+                }
+                style={{ marginBottom: 12 }}
+              />
+            )}
             {products.length === 0 ? (
               <Empty description='No active products found' />
             ) : (
@@ -1195,6 +1286,7 @@ const POSTerminalPage = () => {
                   );
                   const stock = Number(product.stock_quantity ?? 0);
                   const isOutOfStock = stock <= 0;
+                  const isCardDisabled = isOutOfStock || isSelectionBlocked;
                   const stockInfo = formatStockBreakdown(
                     stock,
                     product.unit || 'PCS',
@@ -1205,7 +1297,7 @@ const POSTerminalPage = () => {
                   return (
                     <Col xs={12} sm={8} md={6} xl={4} key={product.id}>
                       <Card
-                        hoverable={!isOutOfStock}
+                        hoverable={!isCardDisabled}
                         size='small'
                         onClick={() => handleProductClick(product)}
                         style={{
@@ -1220,8 +1312,8 @@ const POSTerminalPage = () => {
                             : '1px solid #f0f0f0',
                           position: 'relative',
                           overflow: 'hidden',
-                          opacity: isOutOfStock ? 0.72 : 1,
-                          cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                          opacity: isCardDisabled ? 0.72 : 1,
+                          cursor: isCardDisabled ? 'not-allowed' : 'pointer',
                         }}
                         cover={
                           <div
@@ -1356,7 +1448,7 @@ const POSTerminalPage = () => {
                             {product.primary_image ? (
                               <img
                                 alt={product.title}
-                                src={product.primary_image}
+                                src={resolveProductImageUrl(product.primary_image)}
                                 style={{
                                   width: '100%',
                                   height: '100%',
@@ -1450,7 +1542,9 @@ const POSTerminalPage = () => {
                                     fontSize: 10,
                                     margin: 0,
                                     padding: '0 5px',
-                                    cursor: 'pointer',
+                                    cursor: isSelectionBlocked
+                                      ? 'not-allowed'
+                                      : 'pointer',
                                     borderRadius: 4,
                                   }}
                                   onClick={() => handleProductClick(product, uOpt.unit_id)}
@@ -1786,6 +1880,21 @@ const POSTerminalPage = () => {
                 </Col>
               </Row>
 
+              {lineDiscountAmount > 0 && (
+                <Row gutter={8} align='middle' style={{ marginBottom: 6 }}>
+                  <Col span={12}>
+                    <span style={{ fontSize: 12, color: '#595959' }}>
+                      Item Discount:
+                    </span>
+                  </Col>
+                  <Col span={12} style={{ textAlign: 'right' }}>
+                    <strong style={{ color: '#cf1322' }}>
+                      -৳{lineDiscountAmount.toLocaleString()}
+                    </strong>
+                  </Col>
+                </Row>
+              )}
+
               <Row gutter={8} align='middle' style={{ marginBottom: 6 }}>
                 <Col span={10}>
                   <Space size={6}>
@@ -1810,7 +1919,7 @@ const POSTerminalPage = () => {
                   <InputNumber
                     size='small'
                     min={0}
-                    max={discountType === 'PERCENT' ? 100 : subtotal}
+                    max={discountType === 'PERCENT' ? 100 : maxGlobalDiscount}
                     value={discountValue}
                     onChange={(val) => setDiscountValue(Number(val || 0))}
                     style={{ width: 110 }}
@@ -1858,7 +1967,7 @@ const POSTerminalPage = () => {
               type='primary'
               size='large'
               block
-              disabled={cartItems.length === 0}
+              disabled={cartItems.length === 0 || isSelectionBlocked}
               icon={<DollarOutlined />}
               onClick={() => setPaymentModalOpen(true)}
               style={{
@@ -2010,6 +2119,7 @@ const POSTerminalPage = () => {
                       key='restore'
                       type='primary'
                       size='small'
+                      disabled={isSelectionBlocked}
                       onClick={() => handleRestoreHeldBill(bill)}
                     >
                       Restore

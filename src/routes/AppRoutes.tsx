@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import type { permissionTags } from '../common/hooks/useCheckPermission';
 import AccountList from '../modules/Account/Account/pages/AccountList';
 import AccountHeadList from '../modules/Account/AccountHead/pages/AccountHeadList';
-import BalanceStatus from '../modules/Report/OnlyGetReport/pages/BalanceStatus';
 import ViewBalanceTransfer from '../modules/Account/BalanceTransfer/components/ViewBalanceTransfer';
 import BalanceTransferList from '../modules/Account/BalanceTransfer/pages/BalanceTransferList';
 import BalanceAdjustmentList from '../modules/Account/BalanceAdjustment/pages/BalanceAdjustmentList';
@@ -22,9 +21,7 @@ import ChangePassword from '../modules/Profile/pages/ChangePassword';
 import ProfileSettings from '../modules/Profile/pages/ProfileSetting';
 import Themes from '../modules/Profile/pages/Themes';
 import AuditLogReport from '../modules/Report/AuditLog/pages/AuditLogReport';
-import CustomerAuditLogReport from '../modules/Report/CustomerAuditLog/pages/CustomerAuditLogReport';
 import AccountLedger from '../modules/Report/OnlyGetReport/pages/AccountLedger';
-import AccountTransaction from '../modules/Report/OnlyGetReport/pages/AccountTransaction';
 import ExpenseReport from '../modules/Report/OnlyGetReport/pages/ExpenseReport';
 import InvoiceReport from '../modules/Report/InvoiceReport/pages/InvoiceReport';
 import DamagedProductReport from '../modules/Report/DamagedProductReport/pages/DamagedProductReport';
@@ -82,6 +79,7 @@ import GeneralJournalReport from '../modules/Report/GeneralJournal/pages/General
 import GeneralLedgerReport from '../modules/Report/GeneralLedger/pages/GeneralLedgerReport';
 import TrialBalanceReport from '../modules/Report/TrialBalance/pages/TrialBalanceReport';
 import IncomeStatementReport from '../modules/Report/IncomeStatement/pages/IncomeStatementReport';
+import ProductProfitLossReport from '../modules/Report/ProductProfitLoss/pages/ProductProfitLossReport';
 import BalanceSheetReport from '../modules/Report/BalanceSheet/pages/BalanceSheetReport';
 import CustomerLedgerReport from '../modules/Report/CustomerLedger/pages/CustomerLedgerReport';
 import SupplierLedgerReport from '../modules/Report/SupplierLedger/pages/SupplierLedgerReport';
@@ -163,12 +161,6 @@ export const AppRoutes: IAppRoutes[] = [
     isGuarded: true,
   },
   {
-    path: '/report/balance-status',
-    element: <BalanceStatus />,
-    name: 'BALANCE_STATUS',
-    isGuarded: true,
-  },
-  {
     path: '/account/balance-transfer',
     element: <BalanceTransferList />,
     name: 'BALANCE_TRANSFER',
@@ -241,21 +233,9 @@ export const AppRoutes: IAppRoutes[] = [
     isGuarded: true,
   },
   {
-    path: '/report/customer-audit-log',
-    element: <CustomerAuditLogReport />,
-    name: 'AUDIT',
-    isGuarded: true,
-  },
-  {
     path: '/report/account-ledger',
     element: <AccountLedger />,
     name: 'ACCOUNT_LEDGER',
-    isGuarded: true,
-  },
-  {
-    path: '/report/account-transaction',
-    element: <AccountTransaction />,
-    name: 'ACCOUNT_TRANSACTION',
     isGuarded: true,
   },
   {
@@ -676,6 +656,12 @@ export const AppRoutes: IAppRoutes[] = [
     path: '/report/income-statement',
     element: <IncomeStatementReport />,
     name: 'INCOME_STATEMENT',
+    isGuarded: true,
+  },
+  {
+    path: '/report/product-profit-loss',
+    element: <ProductProfitLossReport />,
+    name: 'PRODUCT_PROFIT_LOSS_REPORT',
     isGuarded: true,
   },
   {

@@ -1,6 +1,4 @@
 import type { INavItem } from '../types/layoutTypes';
-import { Link } from 'react-router';
-import { Icon } from '@iconify/react';
 
 export const navItems: INavItem[] = [
   {
@@ -107,7 +105,7 @@ export const navItems: INavItem[] = [
         key: '/pos',
         to: '/pos',
         label: 'POS Terminal',
-        icon: 'solar:shop-2-bold-duotone',
+        icon: 'ic:twotone-list',
         name: 'POS_SALE',
       },
       {
@@ -121,7 +119,7 @@ export const navItems: INavItem[] = [
         key: '/invoices/quotations',
         to: '/invoices/quotations',
         label: 'Quotations',
-        icon: 'solar:document-text-bold-duotone',
+        icon: 'ic:twotone-list',
         name: 'QUOTATION',
       },
       {
@@ -398,144 +396,178 @@ export const navItems: INavItem[] = [
     icon: 'carbon:report',
     children: [
       {
-        key: '/report/general-journal',
-        to: '/report/general-journal',
-        label: 'General Journal',
-        icon: 'ic:twotone-list',
-        name: 'GENERAL_JOURNAL',
+        key: '/report/accounting',
+        to: '/report/accounting',
+        label: 'Accounting',
+        icon: 'solar:calculator-bold-duotone',
+        children: [
+          {
+            key: '/report/general-journal',
+            to: '/report/general-journal',
+            label: 'General Journal',
+            icon: 'ic:twotone-list',
+            name: 'GENERAL_JOURNAL',
+          },
+          {
+            key: '/report/general-ledger',
+            to: '/report/general-ledger',
+            label: 'General Ledger',
+            icon: 'ic:twotone-list',
+            name: 'GENERAL_LEDGER',
+          },
+          {
+            key: '/report/trial-balance',
+            to: '/report/trial-balance',
+            label: 'Trial Balance',
+            icon: 'ic:twotone-list',
+            name: 'TRIAL_BALANCE',
+          },
+          {
+            key: '/report/income-statement',
+            to: '/report/income-statement',
+            label: 'Income Statement',
+            icon: 'ic:twotone-list',
+            name: 'INCOME_STATEMENT',
+          },
+          {
+            key: '/report/balance-sheet',
+            to: '/report/balance-sheet',
+            label: 'Balance Sheet',
+            icon: 'ic:twotone-list',
+            name: 'BALANCE_SHEET',
+          },
+        ],
       },
       {
-        key: '/report/general-ledger',
-        to: '/report/general-ledger',
-        label: 'General Ledger',
-        icon: 'ic:twotone-list',
-        name: 'GENERAL_LEDGER',
+        key: '/report/finance',
+        to: '/report/finance',
+        label: 'Finance & Ledgers',
+        icon: 'solar:wallet-money-bold-duotone',
+        children: [
+          {
+            key: '/report/account-ledger',
+            to: '/report/account-ledger',
+            label: 'Account Ledger',
+            icon: 'ic:twotone-list',
+            name: 'ACCOUNT_LEDGER',
+          },
+          {
+            key: '/report/expense',
+            to: '/report/expense',
+            label: 'Expense Report',
+            icon: 'ic:twotone-list',
+            name: 'EXPENSE_REPORT',
+          },
+          {
+            key: '/report/customer-ledger',
+            to: '/report/customer-ledger',
+            label: 'Customer Ledger',
+            icon: 'ic:twotone-list',
+            name: 'CUSTOMER_LEDGER_REPORT',
+          },
+          {
+            key: '/report/supplier-ledger',
+            to: '/report/supplier-ledger',
+            label: 'Supplier Ledger',
+            icon: 'ic:twotone-list',
+            name: 'SUPPLIER_LEDGER_REPORT',
+          },
+        ],
       },
       {
-        key: '/report/trial-balance',
-        to: '/report/trial-balance',
-        label: 'Trial Balance',
-        icon: 'ic:twotone-list',
-        name: 'TRIAL_BALANCE',
+        key: '/report/sales',
+        to: '/report/sales',
+        label: 'Sales & Profit',
+        icon: 'solar:bag-check-bold-duotone',
+        children: [
+          {
+            key: '/report/invoice',
+            to: '/report/invoice',
+            label: 'Invoice Report',
+            icon: 'ic:twotone-list',
+            name: 'INVOICE_REPORT',
+          },
+          {
+            key: '/report/product-profit-loss',
+            to: '/report/product-profit-loss',
+            label: 'Product Profit & Loss',
+            icon: 'ic:twotone-list',
+            name: 'PRODUCT_PROFIT_LOSS_REPORT',
+          },
+        ],
       },
       {
-        key: '/report/income-statement',
-        to: '/report/income-statement',
-        label: 'Income Statement',
-        icon: 'ic:twotone-list',
-        name: 'INCOME_STATEMENT',
+        key: '/report/inventory',
+        to: '/report/inventory',
+        label: 'Inventory',
+        icon: 'solar:box-minimalistic-bold-duotone',
+        children: [
+          {
+            key: '/report/stock-movement',
+            to: '/report/stock-movement',
+            label: 'Stock Movement Report',
+            icon: 'ic:twotone-list',
+            name: 'INVENTORY',
+          },
+          {
+            key: '/report/stock-batches',
+            to: '/report/stock-batches',
+            label: 'Stock Batches Report',
+            icon: 'ic:twotone-list',
+            name: 'STOCK_BATCH_REPORT',
+          },
+          {
+            key: '/report/damaged-products',
+            to: '/report/damaged-products',
+            label: 'Damaged Product Report',
+            icon: 'ic:twotone-list',
+            name: 'DAMAGED_PRODUCT_REPORT',
+          },
+        ],
       },
       {
-        key: '/report/balance-sheet',
-        to: '/report/balance-sheet',
-        label: 'Balance Sheet',
-        icon: 'ic:twotone-list',
-        name: 'BALANCE_SHEET',
+        key: '/report/hr-payroll',
+        to: '/report/hr-payroll',
+        label: 'HR & Payroll',
+        icon: 'fluent:people-money-20-regular',
+        children: [
+          {
+            key: '/report/attendance',
+            to: '/report/attendance',
+            label: 'Attendance Report',
+            icon: 'ic:twotone-list',
+            name: 'ATTENDANCE_REPORT',
+          },
+          {
+            key: '/report/attendance-summary',
+            to: '/report/attendance-summary',
+            label: 'Attendance Summary',
+            icon: 'ic:twotone-list',
+            name: 'ATTENDANCE_REPORT',
+          },
+          {
+            key: '/report/payroll-report',
+            to: '/report/payroll-report',
+            label: 'Payroll Report',
+            icon: 'ic:twotone-list',
+            name: 'PAYROLL_REPORT',
+          },
+        ],
       },
       {
-        key: '/report/audit-log',
-        to: '/report/audit-log',
-        label: 'Audit Log',
-        icon: 'ic:twotone-list',
-        name: 'AUDIT',
-      },
-      {
-        key: '/report/customer-audit-log',
-        to: '/report/customer-audit-log',
-        label: 'Customer Audit Log',
-        icon: 'ic:twotone-list',
-        name: 'AUDIT',
-      },
-      {
-        key: '/report/stock-movement',
-        to: '/report/stock-movement',
-        label: 'Stock Movement Report',
-        icon: 'ic:twotone-list',
-        name: 'INVENTORY',
-      },
-      {
-        key: '/report/account-ledger',
-        to: '/report/account-ledger',
-        label: 'Account Ledger',
-        icon: 'ic:twotone-list',
-        name: 'ACCOUNT_LEDGER',
-      },
-      {
-        key: '/report/customer-ledger',
-        to: '/report/customer-ledger',
-        label: 'Customer Ledger',
-        icon: 'ic:twotone-list',
-        name: 'CUSTOMER_LEDGER_REPORT',
-      },
-      {
-        key: '/report/supplier-ledger',
-        to: '/report/supplier-ledger',
-        label: 'Supplier Ledger',
-        icon: 'ic:twotone-list',
-        name: 'SUPPLIER_LEDGER_REPORT',
-      },
-      {
-        key: '/report/account-transaction',
-        to: '/report/account-transaction',
-        label: 'Account Transaction',
-        icon: 'ic:twotone-list',
-        name: 'ACCOUNT_TRANSACTION',
-      },
-      {
-        key: '/report/balance-status',
-        to: '/report/balance-status',
-        label: 'Balance Status',
-        icon: 'ic:twotone-list',
-        name: 'BALANCE_STATUS',
-      },
-      {
-        key: '/report/expense',
-        to: '/report/expense',
-        label: 'Expense Report',
-        icon: 'ic:twotone-list',
-        name: 'EXPENSE_REPORT',
-      },
-      {
-        key: '/report/invoice',
-        to: '/report/invoice',
-        label: 'Invoice Report',
-        icon: 'ic:twotone-list',
-        name: 'INVOICE_REPORT',
-      },
-      {
-        key: '/report/damaged-products',
-        to: '/report/damaged-products',
-        label: 'Damaged Product Report',
-        icon: 'ic:twotone-list',
-        name: 'DAMAGED_PRODUCT_REPORT',
-      },
-      {
-        key: '/report/stock-batches',
-        to: '/report/stock-batches',
-        label: 'Stock Batches Report',
-        icon: 'ic:twotone-list',
-        name: 'STOCK_BATCH_REPORT',
-      },
-      {
-        key: '/report/attendance',
-        to: '/report/attendance',
-        label: 'Attendance Report',
-        icon: 'ic:twotone-list',
-        name: 'ATTENDANCE_REPORT',
-      },
-      {
-        key: '/report/attendance-summary',
-        to: '/report/attendance-summary',
-        label: 'Attendance Summary',
-        icon: 'ic:twotone-list',
-        name: 'ATTENDANCE_REPORT',
-      },
-      {
-        key: '/report/payroll-report',
-        to: '/report/payroll-report',
-        label: 'Payroll Report',
-        icon: 'ic:twotone-list',
-        name: 'PAYROLL_REPORT',
+        key: '/report/system',
+        to: '/report/system',
+        label: 'System',
+        icon: 'solar:shield-check-bold-duotone',
+        children: [
+          {
+            key: '/report/audit-log',
+            to: '/report/audit-log',
+            label: 'Audit Log',
+            icon: 'ic:twotone-list',
+            name: 'AUDIT',
+          },
+        ],
       },
     ],
   },
@@ -562,22 +594,3 @@ export const navItems: INavItem[] = [
     ],
   },
 ];
-
-export const renderItems = (item: INavItem) => {
-  return {
-    key: item.key,
-    label: item.children ? (
-      <p>{item.label}</p>
-    ) : (
-      <Link to={item.to}>{item.label}</Link>
-    ),
-    icon: <Icon icon={item.icon} />,
-    children: item.children
-      ? item.children.map((child) => ({
-          key: child.key,
-          label: <Link to={child.to}>{child.label}</Link>,
-          icon: <Icon icon={child.icon} />,
-        }))
-      : undefined,
-  };
-};

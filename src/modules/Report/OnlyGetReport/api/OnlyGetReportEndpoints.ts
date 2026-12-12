@@ -4,13 +4,10 @@ import type { Response } from '../../../../common/types/common.type';
 import type {
   IAccountLedger,
   IAccountLedgerQuery,
-  IAccountTransaction,
-  IAccountTransactionQuery,
   IExpenseReport,
   IExpenseReportQuery,
   IStudentLedger,
   IStudentLedgerQuery,
-  IBalanceStatus,
   IAttendanceReport,
   IAttendanceReportQuery,
   IAttendanceReportSummary,
@@ -57,28 +54,6 @@ const onlyGetReportEndpoints = api.injectEndpoints({
         CREATE_TAG('AGENT_PAYMENT'),
       ],
     }),
-    getAccountTransaction: build.query<
-      Response<IAccountTransaction[]>,
-      IAccountTransactionQuery
-    >({
-      query: (query) => ({
-        url: '/report/account-transaction',
-        params: query,
-      }),
-      providesTags: () => [
-        CREATE_TAG('MONEY_RECEIPT'),
-        CREATE_TAG('EXPENSE_HISTORY'),
-        CREATE_TAG('ACCOUNT'),
-        CREATE_TAG('AGENT_PAYMENT'),
-      ],
-    }),
-    getAccountBalanceStatus: build.query<Response<IBalanceStatus[]>, { account_ids: string }>({
-      query: (params) => ({
-        url: '/report/balance-status',
-        params,
-      }),
-      providesTags: () => [CREATE_TAG('ACCOUNT')],
-    }),
     getAttendanceReport: build.query<
       Response<IAttendanceReport[]> & { summary?: IAttendanceReportSummary },
       IAttendanceReportQuery
@@ -106,8 +81,6 @@ export const {
   useGetStudentLedgerQuery,
   useGetExpenseReportQuery,
   useGetAccountLedgerQuery,
-  useGetAccountTransactionQuery,
-  useGetAccountBalanceStatusQuery,
   useGetAttendanceReportQuery,
   useGetAttendanceSummaryReportQuery,
 } = onlyGetReportEndpoints;

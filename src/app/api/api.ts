@@ -73,6 +73,21 @@ const baseQueryWithAuth: BaseQueryFn<
     window.location.href = '/auth/login';
   }
 
+  if (result.error?.status === 403 && !isLoginRequest) {
+    const errData = result.error.data as
+      | { code?: string; message?: string }
+      | undefined;
+    if (
+      errData?.code === 'SUBSCRIPTION_EXPIRED' ||
+      errData?.message?.toLowerCase().includes('subscription has expired')
+    ) {
+      apiCtx.dispatch(api.util.resetApiState());
+      apiCtx.dispatch(logOut());
+      localStorage.removeItem('assetflow_token');
+      window.location.href = '/auth/login?expired=1';
+    }
+  }
+
   return result;
 };
 

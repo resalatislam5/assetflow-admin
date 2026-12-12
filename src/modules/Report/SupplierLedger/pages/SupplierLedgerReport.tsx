@@ -37,9 +37,7 @@ const getTransactionTag = (type: SupplierLedgerTransactionType) => {
 
 const SupplierLedgerReport = () => {
   const { query, setQuery } = useQueryParams<ISupplierLedgerQuery>();
-  const { data, isLoading, isFetching } = useGetSupplierLedgerQuery(query, {
-    skip: !query?.from_date || !query?.to_date,
-  });
+  const { data, isLoading, isFetching } = useGetSupplierLedgerQuery(query);
 
   const summary = data?.summary || {
     total_debit: 0,
@@ -149,7 +147,7 @@ const SupplierLedgerReport = () => {
   return (
     <ReportContainer
       title='Supplier Ledger Report'
-      options={{ showSearch: true, showDateRange: true }}
+      options={{ showSearch: true, showDateRange: true, dateRequired: false }}
       exportExcel={
         data?.data
           ? {

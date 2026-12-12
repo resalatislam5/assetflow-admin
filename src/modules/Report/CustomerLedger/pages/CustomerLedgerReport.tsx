@@ -158,7 +158,7 @@ const CustomerLedgerReport = () => {
   return (
     <ReportContainer
       title='Customer Ledger Report'
-      options={{ showSearch: true, showDateRange: true }}
+      options={{ showSearch: true, showDateRange: true, dateRequired: false }}
       exportExcel={
         data?.data
           ? {

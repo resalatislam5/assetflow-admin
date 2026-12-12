@@ -31,11 +31,15 @@ type Props = {
 const RoleInputs = ({ onFinish, loading, editMode, form }: Props) => {
   const { data, isLoading, isFetching } = useGetModuleListQuery({});
   const modules: IModule[] = (data?.data as unknown as IModule[]) || [];
+  const watchedPermissions: (Partial<IPermission> | undefined)[] =
+    Form.useWatch('permissions', form) || [];
 
   const getModId = (record: IModule): string => String(record.id ?? '');
 
   const getPermissionIndex = (moduleId: string): number => {
-    const permissions: Partial<IPermission>[] = form.getFieldValue('permissions') || [];
+    const permissions: Partial<IPermission>[] = [
+      ...(form.getFieldValue('permissions') || []),
+    ];
     const found = permissions.findIndex((p) => String(p?.module_id) === moduleId);
     if (found !== -1) return found;
     permissions.push({ module_id: moduleId });
@@ -48,12 +52,54 @@ const RoleInputs = ({ onFinish, loading, editMode, form }: Props) => {
     return permissions.find((p) => String(p?.module_id) === moduleId) || {};
   };
 
+  const getWatchedPermission = (moduleId: string): Partial<IPermission> => {
+    return (
+      watchedPermissions.find((p) => String(p?.module_id) === moduleId) || {}
+    );
+  };
+
+  const isFieldCheckedAll = (field: PermissionField): boolean =>
+    modules.length > 0 &&
+    modules.every((m) => Boolean(getWatchedPermission(getModId(m))[field]));
+
+  const isFieldIndeterminate = (field: PermissionField): boolean =>
+    modules.length > 0 &&
+    !isFieldCheckedAll(field) &&
+    modules.some((m) => Boolean(getWatchedPermission(getModId(m))[field]));
+
+  const isAllModulesChecked: boolean =
+    modules.length > 0 &&
+    modules.every((m) => {
+      const p = getWatchedPermission(getModId(m));
+      return (
+        Boolean(p.can_read) &&
+        Boolean(p.can_create) &&
+        Boolean(p.can_update) &&
+        Boolean(p.can_delete)
+      );
+    });
+
+  const isAllModulesIndeterminate: boolean =
+    modules.length > 0 &&
+    !isAllModulesChecked &&
+    modules.some((m) => {
+      const p = getWatchedPermission(getModId(m));
+      return (
+        Boolean(p.can_read) ||
+        Boolean(p.can_create) ||
+        Boolean(p.can_update) ||
+        Boolean(p.can_delete)
+      );
+    });
+
   const handlePermissionChange = (
     moduleId: string,
     field: PermissionField,
     checked: boolean,
   ) => {
-    const permissions: Partial<IPermission>[] = form.getFieldValue('permissions') || [];
+    const permissions: Partial<IPermission>[] = [
+      ...(form.getFieldValue('permissions') || []),
+    ];
     const idx = getPermissionIndex(moduleId);
     const current = permissions[idx] || {};
 
@@ -74,7 +120,9 @@ const RoleInputs = ({ onFinish, loading, editMode, form }: Props) => {
   };
 
   const handleSelectChange = (moduleId: string, checked: boolean) => {
-    const permissions: Partial<IPermission>[] = form.getFieldValue('permissions') || [];
+    const permissions: Partial<IPermission>[] = [
+      ...(form.getFieldValue('permissions') || []),
+    ];
     const idx = getPermissionIndex(moduleId);
 
     permissions[idx] = {
@@ -90,9 +138,79 @@ const RoleInputs = ({ onFinish, loading, editMode, form }: Props) => {
     form.setFieldsValue({ permissions } as Partial<ICreateRole>);
   };
 
+  const handleSelectAllModules = (checked: boolean) => {
+    const nextPermissions: Partial<IPermission>[] = [
+      ...(form.getFieldValue('permissions') || []),
+    ];
+
+    modules.forEach((mod) => {
+      const modId = getModId(mod);
+      const idx = nextPermissions.findIndex(
+        (p) => String(p?.module_id) === modId,
+      );
+      const nextItem: Partial<IPermission> = {
+        ...(idx !== -1 ? nextPermissions[idx] : {}),
+        module_id: modId,
+        can_read: checked,
+        can_create: checked,
+        can_update: checked,
+        can_delete: checked,
+        selected: checked,
+      };
+      if (idx !== -1) {
+        nextPermissions[idx] = nextItem;
+      } else {
+        nextPermissions.push(nextItem);
+      }
+    });
+
+    form.setFieldsValue({ permissions: nextPermissions } as Partial<ICreateRole>);
+  };
+
+  const handleSelectAllField = (field: PermissionField, checked: boolean) => {
+    const nextPermissions: Partial<IPermission>[] = [
+      ...(form.getFieldValue('permissions') || []),
+    ];
+
+    modules.forEach((mod) => {
+      const modId = getModId(mod);
+      const idx = nextPermissions.findIndex(
+        (p) => String(p?.module_id) === modId,
+      );
+      const current = idx !== -1 ? nextPermissions[idx] || {} : {};
+      const updated: Partial<IPermission> = {
+        ...current,
+        module_id: modId,
+        [field]: checked,
+      };
+      updated.selected =
+        Boolean(updated.can_read) ||
+        Boolean(updated.can_create) ||
+        Boolean(updated.can_update) ||
+        Boolean(updated.can_delete);
+
+      if (idx !== -1) {
+        nextPermissions[idx] = updated;
+      } else {
+        nextPermissions.push(updated);
+      }
+    });
+
+    form.setFieldsValue({ permissions: nextPermissions } as Partial<ICreateRole>);
+  };
+
   const columns: TableColumnsType<IModule> = [
     {
-      title: 'Module',
+      title: (
+        <Checkbox
+          checked={isAllModulesChecked}
+          indeterminate={isAllModulesIndeterminate}
+          disabled={modules.length === 0}
+          onChange={(e) => handleSelectAllModules(e.target.checked)}
+        >
+          Module
+        </Checkbox>
+      ),
       key: 'module',
       render: (_, record) => {
         const modId = getModId(record);
@@ -138,7 +256,16 @@ const RoleInputs = ({ onFinish, loading, editMode, form }: Props) => {
     },
 
     {
-      title: 'Read',
+      title: (
+        <Checkbox
+          checked={isFieldCheckedAll('can_read')}
+          indeterminate={isFieldIndeterminate('can_read')}
+          disabled={modules.length === 0}
+          onChange={(e) => handleSelectAllField('can_read', e.target.checked)}
+        >
+          Read
+        </Checkbox>
+      ),
       align: 'center',
       render: (_, record) => {
         const modId = getModId(record);
@@ -161,7 +288,16 @@ const RoleInputs = ({ onFinish, loading, editMode, form }: Props) => {
     },
 
     {
-      title: 'Create',
+      title: (
+        <Checkbox
+          checked={isFieldCheckedAll('can_create')}
+          indeterminate={isFieldIndeterminate('can_create')}
+          disabled={modules.length === 0}
+          onChange={(e) => handleSelectAllField('can_create', e.target.checked)}
+        >
+          Create
+        </Checkbox>
+      ),
       align: 'center',
       render: (_, record) => {
         const modId = getModId(record);
@@ -188,7 +324,16 @@ const RoleInputs = ({ onFinish, loading, editMode, form }: Props) => {
     },
 
     {
-      title: 'Update',
+      title: (
+        <Checkbox
+          checked={isFieldCheckedAll('can_update')}
+          indeterminate={isFieldIndeterminate('can_update')}
+          disabled={modules.length === 0}
+          onChange={(e) => handleSelectAllField('can_update', e.target.checked)}
+        >
+          Update
+        </Checkbox>
+      ),
       align: 'center',
       render: (_, record) => {
         const modId = getModId(record);
@@ -215,7 +360,16 @@ const RoleInputs = ({ onFinish, loading, editMode, form }: Props) => {
     },
 
     {
-      title: 'Delete',
+      title: (
+        <Checkbox
+          checked={isFieldCheckedAll('can_delete')}
+          indeterminate={isFieldIndeterminate('can_delete')}
+          disabled={modules.length === 0}
+          onChange={(e) => handleSelectAllField('can_delete', e.target.checked)}
+        >
+          Delete
+        </Checkbox>
+      ),
       align: 'center',
       render: (_, record) => {
         const modId = getModId(record);

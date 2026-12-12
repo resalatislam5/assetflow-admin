@@ -21,6 +21,8 @@ import { useBreakpoint } from '../../common/utils/constant';
 import { useLoginMutation } from '../api/authEndpoint';
 import type { LoginTypes } from '../types/authTypes';
 import { logo_horizontal } from '../../common/ui/image';
+import { api } from '../../app/api/api';
+import { useAppDispatch } from '../../app/hooks/hooks';
 
 const { Text } = Typography;
 
@@ -37,6 +39,7 @@ const Login = () => {
   const [form] = Form.useForm();
   const [login, { isLoading }] = useLoginMutation();
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
 
   const location = window.location;
 
@@ -45,12 +48,18 @@ const Login = () => {
     const token = searchParams.get('token');
 
     if (token) {
+      localStorage.removeItem('assetflow_scope');
+      localStorage.removeItem('assetflow_branch_id');
+      localStorage.removeItem('assetflow_warehouse_id');
       localStorage.setItem('assetflow_token', token);
-      navigate('/');
+      dispatch(api.util.resetApiState());
+      navigate('/', { replace: true });
     }
-  }, [location.search, navigate]);
+  }, [location.search, navigate, dispatch]);
 
-  const [isExpired, setIsExpired] = React.useState(false);
+  const [isExpired, setIsExpired] = React.useState(
+    () => new URLSearchParams(window.location.search).get('expired') === '1',
+  );
 
   const onFinish = (values: LoginTypes) => {
     login(values)

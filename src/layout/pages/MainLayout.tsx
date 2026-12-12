@@ -281,7 +281,7 @@ const MainLayout = () => {
                   color: mode === 'dark' ? '#e4e4e7' : '#334155',
                 }}
               >
-                {user?.company_name || 'EMS'}
+                {user?.company_name || 'AssetFlow'}
               </strong>
               . All rights reserved.
             </span>

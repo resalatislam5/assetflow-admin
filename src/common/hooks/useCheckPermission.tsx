@@ -43,8 +43,6 @@ export type permissionTags =
   | 'INCOME_STATEMENT'
   | 'BALANCE_SHEET'
   | 'ACCOUNT_LEDGER'
-  | 'ACCOUNT_TRANSACTION'
-  | 'BALANCE_STATUS'
   | 'CUSTOMER_LEDGER_REPORT'
   | 'SUPPLIER_LEDGER_REPORT'
   | 'INVOICE_REPORT'
@@ -72,6 +70,7 @@ export type permissionTags =
   | 'POS_SALE'
   | 'CASH_DRAWER'
   | 'QUOTATION'
+  | 'PRODUCT_PROFIT_LOSS_REPORT'
   | 'PROFILE';
 
 const DEFAULT_PERMISSION = {

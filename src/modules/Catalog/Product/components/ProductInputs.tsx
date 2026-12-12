@@ -1075,14 +1075,28 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
         <Row gutter={[16, 0]}>
           <SelectUnit
             name='unit_id'
-            label='Measurement Unit'
-            placeholder='Select unit'
+            label='Base Unit (Smallest Unit)'
+            placeholder='e.g. KG, PCS, LITER'
             required={false}
             onSelectUnit={(unitObj) => {
+              const currentUnits = (form.getFieldValue('product_units') || []) as IProductUnit[];
+              const selectedId = unitObj ? Number(unitObj.id) : null;
+              const nextUnits = selectedId
+                ? currentUnits.map((row) => ({
+                    ...row,
+                    unit_id: Number(row?.unit_id) === selectedId ? undefined : row?.unit_id,
+                    parent_unit_id:
+                      Number(row?.parent_unit_id) === selectedId
+                        ? undefined
+                        : row?.parent_unit_id,
+                  }))
+                : currentUnits;
+
               form.setFieldsValue({
                 allow_fractional_qty: unitObj
                   ? Boolean(unitObj.allow_decimal)
                   : false,
+                ...(selectedId ? { product_units: nextUnits } : {}),
               });
             }}
             xs={24}
@@ -1306,7 +1320,14 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
             Select a Measurement Unit above to configure alternate pack units (e.g. Sack / Bosta = 25 KG, Strip = 10 PCS, Box = 20 Strip).
           </Typography.Text>
         ) : (
-          <Form.List name='product_units'>
+          <>
+            <Typography.Text
+              type='secondary'
+              style={{ display: 'block', marginBottom: 12, fontSize: 12 }}
+            >
+              Add larger pack units built on top of the base unit (e.g. 1 Bosta = 25 KG, 1 Box = 12 PCS). Enable &quot;Def. Purchase&quot; or &quot;Def. Sale&quot; to auto-select a pack unit during transactions.
+            </Typography.Text>
+            <Form.List name='product_units'>
             {(fields, { add, remove }) => (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {fields.map(({ key, name, ...restField }, index) => {
@@ -1368,7 +1389,23 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                             {...restField}
                             name={[name, 'unit_id']}
                             label='Alternate Unit'
-                            rules={[{ required: true, message: 'Select unit' }]}
+                            rules={[
+                              { required: true, message: 'Select unit' },
+                              {
+                                validator: (_, value) => {
+                                  if (
+                                    value !== undefined &&
+                                    baseUnitId &&
+                                    Number(value) === Number(baseUnitId)
+                                  ) {
+                                    return Promise.reject(
+                                      new Error('Alternate unit cannot match the base unit'),
+                                    );
+                                  }
+                                  return Promise.resolve();
+                                },
+                              },
+                            ]}
                             style={{ marginBottom: 4 }}
                           >
                             <Select
@@ -1377,10 +1414,22 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
                               placeholder='e.g. Bosta, Strip, Box'
                               options={allUnits
                                 .filter((u) => Number(u.id) !== Number(baseUnitId))
-                                .map((u) => ({
-                                  label: `${u.name} (${u.code})`,
-                                  value: Number(u.id),
-                                }))}
+                                .map((u) => {
+                                  const isUsedInSiblingRow = (
+                                    watchedProductUnits as IProductUnit[]
+                                  ).some(
+                                    (pu, puIdx) =>
+                                      puIdx !== index &&
+                                      Number(pu?.unit_id) === Number(u.id) &&
+                                      (rowUnit?.variant_id ?? null) ===
+                                        (pu?.variant_id ?? null),
+                                  );
+                                  return {
+                                    label: `${u.name} (${u.code})`,
+                                    value: Number(u.id),
+                                    disabled: isUsedInSiblingRow,
+                                  };
+                                })}
                             />
                           </Form.Item>
                         </Col>
@@ -1587,6 +1636,7 @@ const ProductInputs = ({ onFinish, loading, form, editMode }: Props) => {
               </div>
             )}
           </Form.List>
+          </>
         )}
       </Card>
 

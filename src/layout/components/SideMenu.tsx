@@ -35,22 +35,23 @@ interface Props extends SliderProps {
   style?: React.CSSProperties;
 }
 
+function collectLeafKeys(items: INavItem[]): string[] {
+  const keys: string[] = [];
+  for (const item of items) {
+    if (item.children && item.children.length > 0) {
+      keys.push(...collectLeafKeys(item.children));
+    } else if (item.key || item.to) {
+      keys.push(String(item.key || item.to));
+    }
+  }
+  return keys;
+}
+
 function normalizePath(path: string): string {
   if (path === '/') return '/';
   const cleanPath = path.replace(/\/+$/, '');
 
-  const allNavKeys: string[] = [];
-  for (const item of navItems) {
-    if (item.children) {
-      for (const child of item.children) {
-        if (child.key) allNavKeys.push(String(child.key));
-        else if (child.to) allNavKeys.push(String(child.to));
-      }
-    } else {
-      if (item.key) allNavKeys.push(String(item.key));
-      else if (item.to) allNavKeys.push(String(item.to));
-    }
-  }
+  const allNavKeys = collectLeafKeys(navItems);
 
   if (allNavKeys.includes(cleanPath)) {
     return cleanPath;
@@ -106,7 +107,8 @@ const SideMenu = ({
   }, [data, dispatch]);
 
   const menuItems = useMemo(() => {
-    if (!data?.data?.permissions) return [];
+    const permissions = data?.data?.permissions;
+    if (!permissions) return [];
 
     const searchStr = searchTerm.toLowerCase();
 
@@ -133,78 +135,97 @@ const SideMenu = ({
       return text;
     };
 
-    return navItems
-      .map((item) => {
-        if (item.children) {
-          const children = item.children.filter((child) => {
-            const hasPermission = data?.data?.permissions.some(
-              (p) => p.name === child.name,
-            );
-            const matchesSearch = child.label.toLowerCase().includes(searchStr);
-            return hasPermission && matchesSearch;
-          });
+    const filterNavItems = (items: INavItem[], parentMatched = false): INavItem[] => {
+      return items
+        .map((item) => {
+          if (item.children && item.children.length > 0) {
+            if (parentMatched) {
+              const permittedChildren = filterNavItems(item.children, true);
+              return permittedChildren.length > 0
+                ? { ...item, children: permittedChildren }
+                : null;
+            }
 
-          const parentMatches = item.label.toLowerCase().includes(searchStr);
+            const matchedChildren = filterNavItems(item.children, false);
+            if (matchedChildren.length > 0) {
+              return { ...item, children: matchedChildren };
+            }
 
-          if (children.length) {
-            return { ...item, children };
+            if (item.label.toLowerCase().includes(searchStr)) {
+              const permittedChildren = filterNavItems(item.children, true);
+              return permittedChildren.length > 0
+                ? { ...item, children: permittedChildren }
+                : null;
+            }
+
+            return null;
           }
 
-          if (parentMatches) {
-            const permittedChildren = item.children.filter((child) =>
-              data?.data?.permissions.some((p) => p.name === child.name),
-            );
-            if (permittedChildren.length)
-              return { ...item, children: permittedChildren };
+          const hasPermission = permissions.some((p) => p.name === item.name);
+          if (!hasPermission) return null;
+
+          if (parentMatched || !searchStr || item.label.toLowerCase().includes(searchStr)) {
+            return item;
           }
+
           return null;
-        }
+        })
+        .filter((item): item is INavItem => item !== null);
+    };
 
-        const hasPermission = data?.data?.permissions.some(
-          (p) => p.name === item.name,
-        );
-        const matchesSearch = item.label.toLowerCase().includes(searchStr);
-
-        return hasPermission && matchesSearch ? item : null;
-      })
-      .filter((item): item is INavItem => item !== null)
-      .map((item) => {
+    const buildMenuItems = (items: INavItem[]): NonNullable<MenuProps['items']> => {
+      return items.map((item) => {
+        const hasChildren = Boolean(item.children && item.children.length > 0);
         return {
           key: item.key,
-          label: item.children ? (
+          label: hasChildren ? (
             <p style={{ margin: 0 }}>{highlightMatch(item.label)}</p>
           ) : (
             <Link to={item.to}>{highlightMatch(item.label)}</Link>
           ),
           icon: <Icon icon={item.icon} />,
-          children: item.children
-            ? item.children.map((child) => ({
-                key: child.key,
-                label: <Link to={child.to}>{highlightMatch(child.label)}</Link>,
-                icon: <Icon icon={child.icon} />,
-              }))
-            : undefined,
+          children: hasChildren ? buildMenuItems(item.children!) : undefined,
         };
       });
-  }, [data?.data, dispatch, searchTerm]);
+    };
+
+    return buildMenuItems(filterNavItems(navItems));
+  }, [data?.data, searchTerm]);
 
   useEffect(() => {
     if (!menuItems.length) return;
 
-    if (searchTerm) {
-      const parentKeys = (menuItems as IMenuEntry[])
-        .filter((item) => item.children && item.children.length > 0)
-        .map((item) => String(item.key));
-      setOpenKeys(parentKeys);
-    } else {
-      const findParentKeys = (items: IMenuEntry[], path: string): string[] => {
-        for (const item of items) {
-          if (item.children) {
-            const matchedChild = item.children.find((child) =>
-              path.startsWith(String(child.key)),
-            );
+    const collectAllParentKeys = (items: IMenuEntry[]): string[] => {
+      const keys: string[] = [];
+      for (const item of items) {
+        if (item.children && item.children.length > 0) {
+          keys.push(String(item.key), ...collectAllParentKeys(item.children));
+        }
+      }
+      return keys;
+    };
 
-            if (matchedChild) {
+    if (searchTerm) {
+      setOpenKeys(collectAllParentKeys(menuItems as IMenuEntry[]));
+    } else {
+      const findParentKeys = (items: IMenuEntry[], targetPath: string): string[] => {
+        for (const item of items) {
+          if (item.children && item.children.length > 0) {
+            const nestedKeys = findParentKeys(item.children, targetPath);
+            if (nestedKeys.length > 0) {
+              return [String(item.key), ...nestedKeys];
+            }
+
+            const matchedDirectLeaf = item.children.some((child) => {
+              if (child.children && child.children.length > 0) return false;
+              const childKey = String(child.key);
+              return (
+                childKey === targetPath ||
+                (childKey !== '/' && targetPath.startsWith(childKey + '/'))
+              );
+            });
+
+            if (matchedDirectLeaf) {
               return [String(item.key)];
             }
           }

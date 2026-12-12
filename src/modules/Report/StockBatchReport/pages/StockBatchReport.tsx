@@ -1,4 +1,5 @@
 import { Card, Col, Row, Select, Space, Statistic, Tag } from 'antd';
+import { useEffect, useRef } from 'react';
 import { useQueryParams } from '../../../../common/hooks/useQueryParams';
 import ReportContainer from '../../../../layout/components/ReportContainer';
 import AntTable from '../../../../common/Table/AntTable';
@@ -19,9 +20,25 @@ import type {
 } from '../types/stockBatchReport.types';
 
 const StockBatchReport = () => {
-  const { query, setQuery } = useQueryParams<IStockBatchReportQuery>();
-  const { data, isLoading, isFetching } = useGetStockBatchReportQuery(query, {
-    skip: !query?.from_date || !query?.to_date,
+  const { query, setQuery } = useQueryParams<IStockBatchReportQuery>(false);
+  const page = Number(query.page) || 1;
+  const limit = Number(query.limit) || 20;
+  const isFirstRender = useRef(true);
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    if (page > 1) {
+      setQuery({ page: 1 });
+    }
+  }, [query.search, query.from_date, query.to_date]);
+
+  const { data, isLoading, isFetching } = useGetStockBatchReportQuery({
+    ...query,
+    page,
+    limit,
   });
 
   const summary = data?.summary || {
@@ -50,7 +67,9 @@ const StockBatchReport = () => {
             {dateAndTimeFormat(record.created_at)}
           </span>
           {record.is_opening_stock && (
-            <Tag color='purple' style={{ fontSize: 10 }}>Opening Stock</Tag>
+            <Tag color='purple' style={{ fontSize: 10 }}>
+              Opening Stock
+            </Tag>
           )}
         </Space>
       ),
@@ -61,7 +80,9 @@ const StockBatchReport = () => {
       title: 'Image',
       width: 60,
       align: 'center' as const,
-      render: (src?: string) => <ImagePreview src={src || ''} width={38} height={38} />,
+      render: (src?: string) => (
+        <ImagePreview src={src || ''} width={38} height={38} />
+      ),
     },
     {
       dataIndex: 'product_title',
@@ -69,14 +90,17 @@ const StockBatchReport = () => {
       title: 'Product',
       render: (text: string, record: IStockBatchReportItem) => (
         <Space direction='vertical' size={0}>
-          <span><strong>{text}</strong></span>
+          <span>
+            <strong>{text}</strong>
+          </span>
           <span style={{ fontSize: 11, color: '#888' }}>
             SKU: {record.product_sku}
             {record.variant_name ? ` (${record.variant_name})` : ''}
           </span>
           {record.category_name && (
             <span style={{ fontSize: 11, color: '#1677ff' }}>
-              {record.category_name} {record.brand_name ? `• ${record.brand_name}` : ''}
+              {record.category_name}{' '}
+              {record.brand_name ? `• ${record.brand_name}` : ''}
             </span>
           )}
         </Space>
@@ -87,7 +111,8 @@ const StockBatchReport = () => {
       key: 'branch_name',
       title: 'Branch',
       width: 130,
-      render: (branch?: string) => branch || <span style={{ color: '#999' }}>Central</span>,
+      render: (branch?: string) =>
+        branch || <span style={{ color: '#999' }}>Central</span>,
     },
     {
       dataIndex: 'warehouse_name',
@@ -96,8 +121,12 @@ const StockBatchReport = () => {
       width: 140,
       render: (text: string, record: IStockBatchReportItem) => (
         <Space direction='vertical' size={0}>
-          <span><strong>{text}</strong></span>
-          <span style={{ fontSize: 11, color: '#888' }}>{record.warehouse_code}</span>
+          <span>
+            <strong>{text}</strong>
+          </span>
+          <span style={{ fontSize: 11, color: '#888' }}>
+            {record.warehouse_code}
+          </span>
         </Space>
       ),
     },
@@ -108,7 +137,9 @@ const StockBatchReport = () => {
       width: 150,
       render: (text?: string, record?: IStockBatchReportItem) => (
         <Space direction='vertical' size={0}>
-          <span>{text || (record?.is_opening_stock ? 'Opening Stock' : '-')}</span>
+          <span>
+            {text || (record?.is_opening_stock ? 'Opening Stock' : '-')}
+          </span>
           {record?.purchase_number && (
             <span style={{ fontSize: 11, color: '#888' }}>
               PO: {record.purchase_number}
@@ -131,7 +162,8 @@ const StockBatchReport = () => {
       title: 'MRP',
       width: 100,
       align: 'right' as const,
-      render: (mrp?: number) => (mrp !== undefined && mrp !== null ? `৳ ${numberWithComma(mrp)}` : '-'),
+      render: (mrp?: number) =>
+        mrp !== undefined && mrp !== null ? `৳ ${numberWithComma(mrp)}` : '-',
     },
     {
       dataIndex: 'quantity',
@@ -199,6 +231,7 @@ const StockBatchReport = () => {
       title='Stock Batch Report'
       options={{
         showSearch: true,
+        dateRequired: false,
       }}
       additionalFilter={
         <Space wrap>

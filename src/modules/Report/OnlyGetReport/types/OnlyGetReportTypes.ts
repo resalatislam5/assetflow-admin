@@ -25,28 +25,6 @@ export type IExpenseReportQuery = {
   head_id: string;
 };
 
-export type IAccountTransaction = {
-  _id: string;
-  account_id: string;
-  money_receipt_id: string;
-  agent_id: string;
-  expense_id: string;
-  type: string;
-  amount: number;
-  description: string;
-  date: string;
-  createdAt: string;
-  updatedAt: string;
-  __v: number;
-};
-
-export type IAccountTransactionQuery = {
-  from_date: string;
-  to_date: string;
-  account_id: string;
-  is_balance_transfer: boolean;
-};
-
 export type IAccountLedger = {
   transactions: Transaction[];
   total_last_balance: number;
@@ -75,15 +53,6 @@ export type IAccountLedgerQuery = {
   from_date: string;
   to_date: string;
   account_id: string;
-};
-
-export type IBalanceStatus = {
-  _id: string;
-  name: string;
-  account_type: string;
-  acc_number: string;
-  opening_balance: number;
-  balance: number;
 };
 
 export type IAttendanceReport = {

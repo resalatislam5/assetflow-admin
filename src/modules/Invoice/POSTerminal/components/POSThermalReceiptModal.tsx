@@ -35,17 +35,45 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
       return;
     }
 
-    const printWindow = window.open(
-      '',
-      '_blank',
-      paperSize === 'A4' ? 'width=850,height=950' : 'width=380,height=650',
-    );
-    if (!printWindow) {
+    const existingIframe = document.getElementById('pos-thermal-print-iframe');
+    if (existingIframe) {
+      existingIframe.remove();
+    }
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'pos-thermal-print-iframe';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.style.visibility = 'hidden';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    const iframeWindow = iframe.contentWindow;
+    if (!doc || !iframeWindow) {
+      iframe.remove();
       window.print();
       return;
     }
 
-    printWindow.document.write(`
+    let printed = false;
+    const triggerPrint = () => {
+      if (printed) return;
+      printed = true;
+      iframeWindow.onafterprint = () => {
+        iframe.remove();
+      };
+      iframeWindow.focus();
+      iframeWindow.print();
+    };
+
+    iframe.onload = triggerPrint;
+
+    doc.open();
+    doc.write(`
       <!DOCTYPE html>
       <html>
         <head>
@@ -68,11 +96,10 @@ const POSThermalReceiptModal = ({ open, onClose, order }: Props) => {
         <body>${receiptEl.innerHTML}</body>
       </html>
     `);
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
-    printWindow.close();
-  }, [bodyWidthCss, order, pageSizeCss, paperSize]);
+    doc.close();
+
+    setTimeout(triggerPrint, 250);
+  }, [bodyWidthCss, order, pageSizeCss]);
 
   useEffect(() => {
     if (
